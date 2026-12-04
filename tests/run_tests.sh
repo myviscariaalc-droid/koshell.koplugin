@@ -39,7 +39,7 @@ cleanup() {
         wait "${llm_pid}" 2>/dev/null || true
     fi
     if [ "${result}" -ne 0 ]; then
-        tail -40 "${scratch}/bridge.log" "${scratch}/llm.log" >&2 || true
+        tail -n 40 "${scratch}/bridge.log" "${scratch}/llm.log" >&2 || true
     fi
     rm -rf "${scratch}"
     exit "${result}"

@@ -382,6 +382,34 @@ class TokenTests(unittest.TestCase):
 # HTTP API
 # ---------------------------------------------------------------------------
 
+class JobStatusTests(unittest.TestCase):
+    def test_result_keeps_one_status_when_a_job_finishes_during_output_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cfg = config_for(directory)
+            manager = bridge.JobManager(cfg, bridge.AuditLog(cfg["audit_log"]))
+            job = manager.create("echo done", "", directory, 10)
+            self.addCleanup(manager._remove_output, job)
+            with job.lock:
+                job.status = "running"
+
+            def finish_during_read(*_args):
+                with job.lock:
+                    job.exit_code = 0
+                    job.status = "completed"
+                return "", 0, False
+
+            with patch.object(manager, "read_output", side_effect=finish_during_read):
+                in_progress = manager.result(job)
+            self.assertEqual(in_progress["status"], "running")
+            self.assertTrue(in_progress["running"])
+            self.assertIsNone(in_progress["exit_code"])
+
+            completed = manager.result(job)
+            self.assertEqual(completed["status"], "completed")
+            self.assertFalse(completed["running"])
+            self.assertEqual(completed["exit_code"], 0)
+
+
 class ApiTests(HttpMixin, unittest.TestCase):
     """Each test gets its own live bridge on an ephemeral port."""
 

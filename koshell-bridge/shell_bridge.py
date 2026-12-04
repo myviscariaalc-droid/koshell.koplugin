@@ -1015,7 +1015,10 @@ class JobManager:
 
     def result(self, job: Job, since_stdout: int = 0, since_stderr: int = 0,
                include_output: bool = True) -> dict:
-        payload = job.summary()
+        # Snapshot the job before reading output. A job finishing during the
+        # read will report completion and its final output on the next poll.
+        with job.lock:
+            payload = job.summary()
         stdout, stderr = "", ""
         next_stdout, next_stderr = since_stdout, since_stderr
         cut_out = cut_err = False
@@ -1030,7 +1033,7 @@ class JobManager:
             "stdout_truncated": cut_out,
             "stderr_truncated": cut_err,
             "max_output_bytes": job.max_output_bytes,
-            "running": job.status in ("queued", "running"),
+            "running": payload["status"] in ("queued", "running"),
         })
         return payload
 
