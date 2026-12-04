@@ -1,0 +1,107 @@
+-- Default settings for KOShell.
+--
+-- Copy this file to configuration.lua (next to main.lua) if you would rather set
+-- things up in a file than on the device. Anything you change in KOShell's own
+-- settings screens wins over this file, so this is only a starting point.
+--
+-- Everything here is optional. A missing file is fine.
+
+return {
+  -- ============================================================
+  -- THE AI
+  -- ============================================================
+  -- Any OpenAI-compatible provider: openai, ollama, deepseek, gemini, groq,
+  -- mistral, xai, openrouter, together, nvidia, sambanova, deepinfra, ovh,
+  -- kilo, cloudflare, ollama-cloud, huggingface, gonka, aihubmix, orcarouter,
+  -- zai-free, llm7, opencode, freeinference, custom.
+  provider = "openai",
+  -- model = "",                    -- use the provider's default
+  -- base_url = "http://model-host.local:11434/v1/chat/completions",
+  -- api_key = "",                    -- usually better in apikeys.lua
+  -- Cloudflare Workers AI needs its account id as well as its token:
+  -- cloudflare_account_id = "",
+  -- Check the settings and the provider's host before the first request:
+  -- preflight_connection = true,
+
+  -- ============================================================
+  -- THE MACHINE
+  -- ============================================================
+  -- Where the commands run: the KOShell bridge. setup_pi.sh prints this URL and
+  -- the token. Use the address your reader can reach.
+  -- bridge_url = "http://raspberrypi.local:8788",
+  -- bridge_token = "",               -- the token the bridge was started with
+
+  -- ============================================================
+  -- ON THIS READER
+  -- ============================================================
+  -- Let the AI also run commands on this e-reader, with target="device". They
+  -- are jobs (started, polled, stopped), not bridge commands.
+  allow_device_commands = true,
+  -- Where a device command starts. Empty means beside KOReader's settings.
+  -- For KOReader work, point this at your KOReader tree or plugins folder:
+  -- device_work_dir = "/mnt/onboard/koreader",
+  -- How long one device command may run before KOShell stops it (900 = 15m):
+  -- device_command_timeout = 900,
+  -- "bridge" (default) means commands run on the machine by default; "device"
+  -- makes this reader the default target. The AI can still override per call.
+  -- run_target = "bridge",
+
+  -- ============================================================
+  -- HOW IT BEHAVES
+  -- ============================================================
+  max_rounds = 12,                    -- think-and-act rounds before it must answer
+  temperature = 0.2,                  -- low: this is work, not writing
+  request_timeout = 180,              -- seconds to wait on the AI service
+  job_wait_seconds = 120,             -- how long to watch one command before handing
+                                      -- back its job id
+  max_result_chars = 12000,           -- how much of one tool answer is kept in the
+                                      -- conversation (anything cut is marked as cut)
+
+  -- ============================================================
+  -- THE CONVERSATION
+  -- ============================================================
+  -- "No tidying": keep the whole conversation. On (this copy ships with it
+  -- on) means KOShell never drops older turns on its own — no round-boundary
+  -- trim, and picking a parked run up loses nothing. Your original request
+  -- survives even the one trim that can still happen, when the AI service
+  -- itself says the chat is too long for its window. A 4 MB backstop keeps a
+  -- runaway session from running the reader out of memory. Switch it back
+  -- with "/memory off" or in Safety settings.
+  no_context_compaction = true,
+  -- max_context_bytes = 524288,      -- the working budget while no_context_compaction
+                                      -- is off: how big the conversation may grow
+                                      -- before older turns are dropped
+
+  -- ============================================================
+  -- WHAT IT MAY DO WITHOUT ASKING
+  -- ============================================================
+  -- Commands and file changes are confirmed by default. Turning these off makes
+  -- the agent run unattended; that is a choice, not a default.
+  confirm_commands = true,
+  confirm_writes = true,
+  confirm_reads = false,              -- reading changes nothing, so it does not ask
+  allow_writes = true,                -- writing and editing files
+  allow_remove = false,               -- deleting is off until you switch it on
+  allow_sudo = false,                 -- and the bridge refuses sudo too
+  allow_network_commands = true,      -- curl, wget, ssh...
+  allow_web = true,                   -- web_search and fetch_page
+
+  -- ============================================================
+  -- HOUSEKEEPING
+  -- ============================================================
+  -- The one-line status popups that tick over the page while a task runs. Set
+  -- this to false to read in peace: the work carries on unseen, approvals and the
+  -- answer still appear, and "Peek: what it is doing" shows the same line on
+  -- demand. Everything here can also be changed in Safety settings on the device.
+  show_progress_popups = true,
+  -- On a device with a cover sensor (a Kindle whose cover has a magnet), a
+  -- running task switches the sensor off, so closing the cover cannot sleep the
+  -- reader and cut the run off mid-request. It is put back exactly as it was the
+  -- moment the task ends, and this does nothing at all on a device without one.
+  hold_cover_while_running = true,
+  -- Where a file sent from the machine lands on this reader. Empty (the
+  -- default) means KOReader's own download folder, then its home folder.
+  -- transfer_dir = "",
+  save_sessions = true,
+  debug = false,
+}

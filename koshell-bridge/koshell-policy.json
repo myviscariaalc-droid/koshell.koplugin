@@ -1,0 +1,81 @@
+{
+  "_comment": "KOShell bridge policy. Every key is optional; the defaults are shown. Copy to e.g. ~/koshell-policy.json, edit, and pass it with --config.",
+
+  "_mode_help": "strict = only commands matching an 'allow' rule run. denylist = everything runs except 'deny' rules and the built-in guard-rails. unrestricted = anything, but needs --allow-unrestricted on the command line too.",
+  "mode": "denylist",
+
+  "_description_help": "Shown in the reader's 'Remote status' page and sent to the AI, so it knows which machine it is on.",
+  "description": "",
+
+  "cwd": "~",
+  "_allowed_dirs_help": "The AI may only ask to run in these directories (or below them).",
+  "allowed_dirs": ["~"],
+
+  "shell": "/bin/bash",
+  "shell_args": ["-c"],
+
+  "_limits_help": "timeout is the default per-command limit in seconds; the AI may ask for less, never more than 3600.",
+  "timeout": 120,
+  "max_output_bytes": 65536,
+  "max_concurrent_jobs": 4,
+  "job_retention_seconds": 1800,
+
+  "_privilege_help": "allow_sudo off means sudo/su/doas are refused by the bridge. Keep it off unless you mean it.",
+  "allow_sudo": false,
+  "allow_network": true,
+
+  "_allow_help": "Regular expressions searched anywhere in the command. Used only in strict mode (and as a starting point you can edit).",
+  "allow": [
+    "^\\s*(ls|pwd|whoami|id|date|uptime|hostname|uname|echo)\\b",
+    "^\\s*(df|free|du|lsblk|mount)\\b",
+    "^\\s*(cat|head|tail|less|wc|stat|file|readlink|realpath)\\b",
+    "^\\s*(grep|egrep|fgrep|rg|find|locate|sort|uniq|cut|tr|awk|sed)\\b",
+    "^\\s*(ps|top|htop|pgrep|systemctl\\s+status|journalctl)\\b",
+    "^\\s*(git\\s+(status|log|diff|show|branch|remote))\\b",
+    "^\\s*(nproc|lscpu|lsusb|lspci|ip\\s+(addr|route|link)|ifconfig)\\b",
+    "^\\s*(ping|dig|host|nslookup|traceroute)\\b",
+    "^\\s*(python3?\\s+-m\\s+json.tool|jq)\\b"
+  ],
+
+  "_deny_help": "Regular expressions searched anywhere in the command, refused in strict and denylist modes. Add your own here, for example a directory the AI must not touch: 'my-private-notes'.",
+  "deny": [
+    "\\.ssh/",
+    "\\.gnupg/",
+    "id_rsa",
+    "\\.aws/credentials"
+  ],
+
+  "_env_help": "Extra environment variables for every command. The bridge's own environment is deliberately not inherited.",
+  "env": {
+    "TZ": "UTC"
+  },
+
+  "_files_help": "What the agent may do to files. Writes are on because the reader confirms every one of them; deletions are off, so removing a file is a deliberate choice. Paths are always limited to allowed_dirs. max_download_bytes caps one file (or folder zip) sent from this machine to the e-reader by /files/download; 52428800 is 50 MB, a book and more, and the reader writes it straight to storage.",
+  "allow_writes": true,
+  "allow_remove": false,
+  "max_read_bytes": 524288,
+  "max_download_bytes": 52428800,
+
+  "_web_help": "allow_fetch also switches web search on and off. fetch_allow_private=false keeps a link the model was asked to read from turning into a look at your own network (routers, admin pages, other devices). Note that a command can still reach them while allow_network is true, so that flag is a guard-rail, not a wall.",
+  "allow_fetch": true,
+  "fetch_allow_private": false,
+  "fetch_max_bytes": 2097152,
+  "fetch_timeout": 25,
+
+  "_search_help": "Web search for the agent. provider: tavily, exa, brave, serper, firecrawl, duckduckgo (no key, scraped HTML, can break), searxng (your own instance, no key), or none. The provider and the key normally come from KOReader's own Web search settings (the reader keeps the key on the device); what is set here is the fallback for requests that bring neither. Per-provider keys go in search.keys (e.g. search.keys.exa). It is used *in addition* to any web search the AI provider does itself, so the model can look things up even when the provider has none.",
+  "search": {
+    "provider": "none",
+    "api_key": "",
+    "max_results": 8,
+    "timeout": 20,
+    "safe_search": 1,
+    "language": "en"
+  },
+
+  "_audit_help": "One JSON line per decision, appended here. The reader can read it back through the plugin's History and the /history endpoint.",
+  "audit_log": "~/.local/state/koshell-bridge/audit.jsonl",
+
+  "_token_help": "Either put the token here, or (better) leave it out and use --token-file / the KOSHELL_TOKEN environment variable.",
+  "token": "",
+  "token_file": ""
+}

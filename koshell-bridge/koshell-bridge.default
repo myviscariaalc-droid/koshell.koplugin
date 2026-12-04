@@ -1,0 +1,14 @@
+# KOShell bridge settings, read by systemd before the service starts.
+# Edit, then: sudo systemctl restart koshell-bridge
+
+# Which interface and port to listen on. To use a separate reader, set a
+# bridge LAN/VPN address and keep the service inside that trusted network.
+KOSHELL_HOST=127.0.0.1
+KOSHELL_PORT=8788
+
+# The policy file: mode, allow/deny rules, limits, audit log.
+KOSHELL_CONFIG=/home/pi/koshell-policy.json
+
+# The shared token the KOReader plugin must present. Keep this file readable
+# only by its owner.
+KOSHELL_TOKEN_FILE=/home/pi/.koshell-token

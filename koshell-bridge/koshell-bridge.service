@@ -1,0 +1,37 @@
+[Unit]
+Description=KOShell bridge (terminal commands for the KOReader KOShell plugin)
+Documentation=file:/home/pi/koshell-bridge/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/koshell-bridge
+EnvironmentFile=-/etc/default/koshell-bridge
+ExecStart=/usr/bin/python3 /home/pi/koshell-bridge/shell_bridge.py --host ${KOSHELL_HOST} --port ${KOSHELL_PORT} --config ${KOSHELL_CONFIG} --token-file ${KOSHELL_TOKEN_FILE}
+Restart=on-failure
+RestartSec=3
+
+# A shell server cannot be sandboxed hard, but these stop it from being more
+# dangerous than the account it already runs as.
+#
+# NOTE: NoNewPrivileges=yes stops setuid programs from gaining privileges, which
+# is exactly what sudo needs. If you set "allow_sudo": true in the policy file,
+# comment these two lines out (and add a sudoers rule for the commands you mean
+# to allow: see the README).
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+# Command output uses the service's private temporary directory.
+# Policy, audit, session and workspace files can live under the user's home.
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

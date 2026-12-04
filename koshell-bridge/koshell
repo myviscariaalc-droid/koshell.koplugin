@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""`koshell`: the one-command helper for the KOShell bridge.
+
+Setup (once), then run / check / print the KOReader details:
+
+    ./koshell setup                 # install + start the service (needs sudo)
+    sudo ./koshell setup --workdir ~/projects/mysite --search tavily
+    ./koshell run                   # run now in this terminal (Ctrl-C stops)
+    ./koshell status                # is the bridge answering?
+    ./koshell token                 # URL + token to type into KOReader
+    ./koshell test                  # run the tests (includes loopback HTTP)
+    ./koshell send <path>           # show how to request this file from KOReader
+    ./koshell transcript            # show AI session transcripts (interactive)
+    ./koshell history               # show recent audit log entries
+    ./koshell help                  # this text
+
+Local setup and service installation use setup_pi.sh. The other commands
+connect to the bridge using the service settings or KOSHELL_* environment.
+"""
+
+from __future__ import annotations
+
+import argparse
+import http.client
+import json
+import os
+import shlex
+import subprocess
+import sys
+import urllib.parse
+from pathlib import Path
+
+from shell_bridge import guess_lan_ip
+
+HERE = Path(__file__).resolve().parent
+SETUP = HERE / "setup_pi.sh"
+
+HELP = __doc__ or "koshell helper"
+
+# Bridge configuration
+DEFAULT_PORT = 8788
+DEFAULT_HOST = "127.0.0.1"
+TOKEN_FILE_DEFAULT = "~/.koshell-token"
+ETC_DEFAULT = "/etc/default/koshell-bridge"
+
+
+def get_bridge_config(host=None, port=None, user=None) -> dict:
+    """Read client settings, with explicit arguments taking precedence."""
+    settings = {}
+    try:
+        with open(ETC_DEFAULT, encoding="utf-8") as handle:
+            for line in handle:
+                key, separator, value = line.strip().partition("=")
+                if separator and key.startswith("KOSHELL_"):
+                    parts = shlex.split(value, comments=True)
+                    if parts:
+                        settings[key] = " ".join(parts)
+    except OSError:
+        pass
+
+    host = host or os.environ.get("KOSHELL_HOST") or settings.get("KOSHELL_HOST") or DEFAULT_HOST
+    port = port or os.environ.get("KOSHELL_PORT") or settings.get("KOSHELL_PORT") or DEFAULT_PORT
+    try:
+        port = int(port)
+        if not 1 <= port <= 65535:
+            raise ValueError
+    except (TypeError, ValueError):
+        raise ValueError("bridge port must be from 1 to 65535") from None
+
+    default_token = "~" + user + "/.koshell-token" if user else TOKEN_FILE_DEFAULT
+    token_paths = (os.environ.get("KOSHELL_TOKEN_FILE"), settings.get("KOSHELL_TOKEN_FILE"),
+                   default_token)
+    token = ""
+    for candidate in token_paths:
+        if not candidate:
+            continue
+        try:
+            token = Path(candidate).expanduser().read_text(encoding="utf-8").strip()
+        except (OSError, RuntimeError):
+            continue
+        if token:
+            break
+
+    return {
+        "host": DEFAULT_HOST if host == "0.0.0.0" else host,
+        "port": port,
+        "token": token,
+        "lan_ip": guess_lan_ip() if host == "0.0.0.0" else host,
+    }
+
+
+def make_request(endpoint: str, method: str = "GET", body: dict = None, token: str = None,
+                 cfg=None) -> tuple:
+    """Make an authenticated request to the bridge. Returns (status, response)."""
+    cfg = cfg if cfg is not None else get_bridge_config()
+    if not token:
+        token = cfg["token"]
+
+    conn = http.client.HTTPConnection(cfg["host"], cfg["port"], timeout=15)
+    headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+
+    try:
+        if body:
+            payload = json.dumps(body)
+            conn.request(method, endpoint, body=payload, headers=headers)
+        else:
+            conn.request(method, endpoint, headers=headers)
+
+        response = conn.getresponse()
+        data = response.read().decode("utf-8")
+        try:
+            parsed = json.loads(data)
+        except json.JSONDecodeError:
+            parsed = data
+        return response.status, parsed
+    except http.client.HTTPException as e:
+        return 500, {"error": str(e)}
+    except ConnectionRefusedError:
+        return 503, {"error": "connection refused - is the bridge running?"}
+    except Exception as e:
+        return 500, {"error": str(e)}
+    finally:
+        conn.close()
+
+
+def cmd_history(limit: int = 20) -> int:
+    """Show recent audit log entries."""
+    status, result = make_request(f"/history?limit={limit}", "GET")
+    if status != 200:
+        print(f"error: {result}", file=sys.stderr)
+        return 1
+
+    entries = result.get("entries", [])
+    if not entries:
+        print("No history entries found.")
+        return 0
+
+    for entry in entries:
+        time = entry.get("time", "")
+        event = entry.get("event", "")
+        decision = entry.get("decision", "")
+        print(f"[{time}] {event}: {decision}")
+        if "command" in entry:
+            print(f"  command: {entry['command'][:80]}")
+    return 0
+
+
+VERBS = {
+    "setup": [],
+    "install": [],
+    "run": ["--run"],
+}
+
+
+def main(argv: list) -> int:
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(HELP)
+        return 0
+
+    verb, rest = argv[0], argv[1:]
+
+    # Commands that require shell script
+    if verb in VERBS:
+        if not SETUP.exists():
+            print("setup_pi.sh is missing next to %s" % Path(__file__).name, file=sys.stderr)
+            return 1
+        cmd = ["bash", str(SETUP)] + VERBS[verb] + rest
+        os.execvp("bash", cmd)
+        return 0  # execvp replaces this process; kept for tests.
+
+    if verb == "test":
+        return subprocess.call([sys.executable, "-m", "unittest", "discover", "-s", "tests"],
+                               cwd=HERE)
+
+    if verb in ("status", "token"):
+        parser = argparse.ArgumentParser(prog="koshell " + verb)
+        parser.add_argument("--host")
+        parser.add_argument("--port", type=int)
+        parser.add_argument("--user")
+        args = parser.parse_args(rest)
+        cfg = get_bridge_config(args.host, args.port, args.user)
+        if not cfg["token"]:
+            print("no token found; run ./koshell setup --no-service first", file=sys.stderr)
+            return 1
+        if verb == "token":
+            print(f"Bridge address: http://{cfg['lan_ip']}:{cfg['port']}")
+            print(f"Bridge token:   {cfg['token']}")
+            return 0
+        status, result = make_request("/health", cfg=cfg)
+        print(json.dumps(result, indent=2), file=sys.stdout if status == 200 else sys.stderr)
+        return 0 if status == 200 else 1
+
+    if verb == "send":
+        if not rest:
+            print("usage: koshell send <path>", file=sys.stderr)
+            return 2
+        cfg = get_bridge_config()
+        if not cfg["token"]:
+            print("error: no token found", file=sys.stderr)
+            return 1
+        status, result = make_request("/health", cfg=cfg)
+        if status != 200:
+            print(f"error: {result}", file=sys.stderr)
+            return 1
+        path = rest[0]
+        query = urllib.parse.urlencode({"path": path})
+        url = f"http://{cfg['lan_ip']}:{cfg['port']}/project/zip?{query}"
+        print(f"In KOShell, open Send to this reader, browse to {path!r}, and select it.")
+        print(f"ZIP download for authenticated HTTP clients: {url}")
+        return 0
+
+    if verb == "transcript":
+        session_id = rest[0] if rest else None
+        if session_id:
+            query = urllib.parse.urlencode({"id": session_id})
+            status, result = make_request("/sessions/read?" + query)
+            if status == 200 and isinstance(result, dict):
+                print(result.get("text", ""))
+                return 0
+            else:
+                print(f"error: {result}", file=sys.stderr)
+                return 1
+        # Interactive mode - list sessions
+        status, result = make_request("/sessions/list")
+        if status != 200:
+            print(f"error: {result}", file=sys.stderr)
+            return 1
+        sessions = result.get("sessions", [])
+        if not sessions:
+            print("No saved sessions found.")
+            return 0
+        print("Saved sessions (use 'koshell transcript <id>' to view one):")
+        for session in sessions:
+            started = session.get("started", "")
+            title = session.get("title", session.get("id", "unknown"))
+            print(f"  {session.get('id')}: {title} ({started})")
+        return 0
+
+    if verb == "history":
+        limit = 20
+        try:
+            if rest:
+                limit = int(rest[0])
+        except ValueError:
+            pass
+        return cmd_history(limit)
+
+    print("unknown command: %s (try: koshell help)" % verb, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main(sys.argv[1:]))
+    except ValueError as error:
+        print("KOShell: " + str(error), file=sys.stderr)
+        raise SystemExit(2) from None

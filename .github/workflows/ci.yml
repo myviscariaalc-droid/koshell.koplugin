@@ -1,0 +1,33 @@
+name: Test and package
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.9'
+      - name: Install LuaJIT
+        run: sudo apt-get update && sudo apt-get install -y luajit
+      - name: Run bridge, plugin, and installer tests
+        run: ./tests/run_tests.sh
+      - name: Build release archives
+        run: python3 scripts/package_release.py
+      - name: Verify archive checksums
+        working-directory: dist
+        run: sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koshell-release
+          path: dist/
+          if-no-files-found: error

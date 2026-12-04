@@ -1,0 +1,13 @@
+.DS_Store
+__pycache__/
+.pytest_cache/
+*.py[cod]
+/dist/
+.env
+.env.*
+.koshell-token
+koshell.koplugin/**/apikeys.lua
+koshell.koplugin/**/configuration.lua
+koshell_settings.lua
+koshell_sessions/
+koshell-backups/

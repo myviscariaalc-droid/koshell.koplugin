@@ -1,0 +1,102 @@
+-- API keys for KOShell.
+--
+-- Copy this file to apikeys.lua (next to main.lua) and fill in the provider you
+-- use. Keys typed into KOShell's own "AI settings" screen take priority over
+-- this file, so you can leave it alone entirely and paste a key on the device.
+--
+-- The layout is the same as koassistant's apikeys.lua, so one file can serve
+-- both plugins: an unknown field here is simply ignored.
+--
+-- Only OpenAI-compatible providers are used: OpenAI, LLM7, Ollama,
+-- LM Studio, DeepSeek, Gemini, Groq, Mistral, xAI, OpenRouter, Together and
+-- anything else that speaks /chat/completions with tools. Anthropic's own API
+-- is a different protocol; reach Claude through OpenRouter or a proxy instead.
+
+return {
+  -- OpenAI (platform.openai.com/api-keys)
+  openai = "YOUR_OPENAI_API_KEY",
+
+  -- LLM7 (dash.llm7.io) - free tier: 100k tokens/day, 60 requests/minute.
+  -- Start with model "default" or "fast"; concrete ids pin the model.
+  llm7 = "YOUR_LLM7_API_KEY",
+
+  -- Ollama on your own machine needs no key at all; leave this empty.
+  ollama = "",
+
+  -- DeepSeek (platform.deepseek.com)
+  deepseek = "YOUR_DEEPSEEK_API_KEY",
+
+  -- Google Gemini, through its OpenAI-compatible endpoint (aistudio.google.com)
+  gemini = "YOUR_GEMINI_API_KEY",
+
+  -- Groq (console.groq.com) - very fast, has a free tier
+  groq = "YOUR_GROQ_API_KEY",
+
+  -- Mistral (console.mistral.ai)
+  mistral = "YOUR_MISTRAL_API_KEY",
+
+  -- xAI / Grok (console.x.ai)
+  xai = "YOUR_XAI_API_KEY",
+
+  -- OpenRouter (openrouter.ai/keys) - one key for many models, including Claude
+  openrouter = "YOUR_OPENROUTER_API_KEY",
+
+  -- AIHubMix (aihubmix.com; keys at console.aihubmix.com) - one key for many
+  -- labs, and its "-free" model ids cost nothing (see the note in AI settings).
+  aihubmix = "YOUR_AIHUBMIX_API_KEY",
+
+  -- OrcaRouter (orcarouter.ai) - a model router; one sk-orca-* key reaches
+  -- many labs, and its "-free" model ids cost nothing. "auto" routes each
+  -- request to the cheapest capable model.
+  orcarouter = "YOUR_ORCAROUTER_API_KEY",
+
+  -- Together AI (api.together.xyz)
+  together = "YOUR_TOGETHER_API_KEY",
+
+  -- OVHcloud AI Endpoints and Kilo Code need no key for their free routes;
+  -- leave them empty. Their paid/higher-limit tokens can still go here.
+  ovh = "",
+  kilo = "",
+
+  -- Cloudflare Workers AI (dash.cloudflare.com > My Profile > API Tokens).
+  -- Also set the Account ID in AI settings; the key alone is not enough.
+  cloudflare = "YOUR_CLOUDFLARE_API_TOKEN",
+
+  -- Ollama Cloud (ollama.com > Settings > Keys) - hosted models, not local.
+  ["ollama-cloud"] = "YOUR_OLLAMA_CLOUD_KEY",
+
+  -- Hugging Face Inference Providers (huggingface.co/settings/tokens).
+  huggingface = "YOUR_HUGGINGFACE_TOKEN",
+
+  -- Gonka Broker (gonkabroker.com).
+  gonka = "YOUR_GONKA_KEY",
+
+  -- Z.ai (api.z.ai). The zai-free provider uses this same key for its free
+  -- GLM Flash models.
+  zai = "YOUR_ZAI_KEY",
+
+  -- OpenCode Zen (opencode.ai) and Free Inference (freeinference.org).
+  opencode = "YOUR_OPENCODE_KEY",
+  freeinference = "YOUR_FREEINFERENCE_KEY",
+
+  -- Anything else: the key for the "custom" provider, used with an endpoint you
+  -- type into AI settings.
+  custom = "",
+
+  -- ClinePass subscription key (app.cline.bot > Settings > API Keys).
+  clinepass = "YOUR_CLINEPASS_API_KEY",
+
+  -- The ChatGPT Plus/Pro plan needs no key here: pick the "ChatGPT Plus/Pro"
+  -- provider in AI settings and use its "Sign in with ChatGPT" device flow.
+
+  -- Web search backends for KOShell (Web search settings on the reader uses
+  -- these when set; a key typed on the reader wins over this file).
+  -- One line per provider; fill in the ones you use.
+  search = {
+    tavily = "",
+    exa = "",
+    brave = "",
+    serper = "",
+    firecrawl = "",
+  },
+}
