@@ -260,6 +260,8 @@ App.TEXTS = {
   { key = "bridge_url", label = "Bridge address",
     help = "The URL of the machine. Set up with setup_pi.sh on that machine.",
     hint = "http://host:8788" },
+  { key = "bridge_ca_file", label = "Bridge CA certificate",
+    help = "Optional path to the private CA PEM file on this reader. Leave empty to use the bundled authorities." },
   { key = "bridge_token", label = "Bridge token", secret = true,
     help = "The shared secret from the bridge. Without it the bridge refuses every request." },
   { key = "model", label = "Model",
@@ -756,6 +758,7 @@ function App.show_destination(plugin)
   local selected = Settings.run_target(Settings.values())
   local options = {}
   for _, spec in ipairs({
+    { id = "chat", label = _("Chat & web"), help = _("Answer questions and search the web without shell or file access.") },
     { id = "device", label = _("This reader"), help = _("Run commands on this reader.") },
     { id = "bridge", label = _("Computer"), help = _("Run commands on the connected Raspberry Pi or computer.") },
     { id = "both", label = _("Both"), help = _("Let KOShell use either device when needed.") },

@@ -5,5 +5,5 @@ return {
   description = [[Chat with an AI that can work on your computer or this reader.
 Manage files, run commands, search the web and follow the work from one clear
 interface, with configurable permissions and saved conversations.]],
-  version = "1.10.6",
+  version = "1.11.0",
 }

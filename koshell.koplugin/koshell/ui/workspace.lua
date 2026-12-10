@@ -274,7 +274,7 @@ function Workspace.show(plugin, session, opts, ui, hooks)
 
     local values = session and session.values or Settings.values()
     local target = Settings.run_target(values)
-    local destination = target == "device" and _("This reader")
+    local destination = target == "chat" and _("Chat & web") or target == "device" and _("This reader")
       or target == "bridge" and _("Computer") or _("Both")
     local mode = values.plan_mode and _("Plan") or values.long_run and _("Long run") or _("Agent")
     local foot_rows = {}
@@ -343,13 +343,23 @@ function Workspace.show(plugin, session, opts, ui, hooks)
     local transcript = session and session.transcript or {}
     local last = transcript[#transcript] or {}
     local next_flow_stamp = table.concat({ #transcript, session and session.transcript_version or 0,
-      tostring(last.kind or ""), tostring(last.text or "") }, "\0")
+      tostring(last.kind or ""), tostring(last.text or ""),
+      tostring(session and session.book_source and session.state == "done" and session.answer ~= nil) }, "\0")
     local reuse_flow = session and flow_widget and flow_stamp == next_flow_stamp and flow_width == flow_ui.width
     if session and not reuse_flow then
       for _, spec in ipairs(Chat.cards(session, { reading_only = true })) do
         -- Keep private reasoning out of the normal reading surface. Actual
         -- actions and results still appear in the conversation and full log.
         if spec.kind ~= "thought" then rows[#rows + 1] = ui.turn(spec, flow_ui) end
+        if spec.undo then
+          local undo = spec.undo
+          rows[#rows + 1] = button(_("Undo this edit"), route(function() plugin:review_undo(undo) end), { width = flow_ui.width })
+        end
+      end
+      if session.book_source and session.state == "done" and not Util.is_empty(session.answer) then
+        rows[#rows + 1] = button(_("Save answer as a note"), route(function()
+          plugin:save_book_note(session.book_source, session.answer)
+        end), { width = flow_ui.width })
       end
     end
     if not landing and not reuse_flow and #rows == 0 then

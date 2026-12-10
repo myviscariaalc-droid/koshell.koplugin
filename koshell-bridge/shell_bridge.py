@@ -83,7 +83,7 @@ from agent_tools import ToolError
 #   Server assembly -- build_server(), the LAN address helper
 #   Command line    -- argparse and main()
 
-VERSION = "1.0.0"
+VERSION = agent_tools.VERSION
 
 MAX_REQUEST_BYTES = 2 * 1024 * 1024
 # ^ One legitimately large payload exists: a finished session's record
@@ -227,8 +227,8 @@ class SessionStore:
         if not isinstance(payload, dict):
             return None, "the session must be a JSON object"
         session_id = str(payload.get("id") or "").strip() \
-            or datetime.now().strftime("%Y%m%d-%H%M%S")
-        if not SESSION_ID_RE.match(session_id):
+            or (datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex)
+        if not SESSION_ID_RE.fullmatch(session_id):
             return None, ("a session id may only contain letters, digits, dot, "
                           "dash and underscore")
         transcript = []
@@ -251,6 +251,8 @@ class SessionStore:
         with self._lock:
             try:
                 self.root.mkdir(parents=True, exist_ok=True)
+                if (self.root / ".deleted" / (session_id + ".json")).exists():
+                    return None, "this chat was deleted"
                 tmp = self.root / (session_id + ".json.tmp")
                 tmp.write_text(json.dumps(record, ensure_ascii=False),
                                encoding="utf-8")
@@ -311,11 +313,15 @@ class SessionStore:
     def delete(self, session_id: str) -> bool:
         removed = False
         with self._lock:
+            # Late mirrors from a disconnected reader must not recreate a deleted chat.
+            markers = self.root / ".deleted"
+            markers.mkdir(parents=True, exist_ok=True)
+            (markers / (session_id + ".json")).touch(mode=0o600)
             for suffix in (".json", ".txt"):
                 try:
-                    os.remove(self.root / (str(session_id) + suffix))
+                    (self.root / (session_id + suffix)).unlink()
                     removed = True
-                except OSError:
+                except FileNotFoundError:
                     pass
         return removed
 
@@ -1202,8 +1208,12 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return self._files_read(payload)
         if path == "/files/write":
             return self._files_write(payload)
-        if path == "/files/edit":
-            return self._files_edit(payload)
+        if path in ("/files/edit", "/files/preview-edit"):
+            return self._files_edit(payload, preview=path == "/files/preview-edit")
+        if path == "/files/undo-edit":
+            return self._run_tool("undo_edit", "review or restore a file edit", self.checkpoints.undo_edit, {
+                "undo_id": payload.get("undo_id"), "expected_revision": payload.get("expected_revision"),
+            })
         if path == "/files/mkdir":
             return self._files_mkdir(payload)
         if path == "/files/remove":
@@ -1267,6 +1277,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
         self._send_json(HTTPStatus.OK, {
             "server": "KOShell bridge",
             "version": VERSION,
+            "edit_review": True,
             "host": platform.node(),
             "user": user,
             "uid": os.getuid() if hasattr(os, "getuid") else -1,
@@ -1443,10 +1454,11 @@ class BridgeHandler(BaseHTTPRequestHandler):
             "mode": mode,
         })
 
-    def _files_edit(self, payload):
+    def _files_edit(self, payload, preview=False):
         find = payload.get("find")
         summary = str(payload.get("path")) + " (" + str(len(find) if isinstance(find, str) else 0) + " chars)"
-        self._run_tool("files_edit", summary, agent_tools.edit_file, {
+        self._run_tool("preview_edit" if preview else "files_edit", summary, self.checkpoints.edit, {
+            "preview": preview, "expected_revision": payload.get("expected_revision"),
             "path": payload.get("path"),
             "find": find,
             "replace": payload.get("replace"),
@@ -1818,7 +1830,10 @@ class BridgeHandler(BaseHTTPRequestHandler):
         session_id = str((payload or {}).get("id") or "").strip()
         if not SESSION_ID_RE.fullmatch(session_id):
             return self._error(HTTPStatus.BAD_REQUEST, "send a valid session ID")
-        removed = self.sessions.delete(session_id)
+        try:
+            removed = self.sessions.delete(session_id)
+        except OSError as error:
+            return self._error(HTTPStatus.INTERNAL_SERVER_ERROR, "could not delete chat: " + str(error))
         self.audit.record({"event": "session_delete", "decision": "allowed",
                            "session_id": session_id, "removed": removed})
         return self._send_json(HTTPStatus.OK, {"id": session_id, "deleted": True})
@@ -1867,6 +1882,7 @@ def build_server(cfg: dict, token: str = "", auth_required: bool = True,
         "jobs": jobs,
         "audit": audit,
         "sessions": sessions,
+        "checkpoints": agent_tools.Checkpoints(str(sessions.root / ".file-undo"), max_entries=60),
         "token": token,
         "auth_required": bool(auth_required),
     })

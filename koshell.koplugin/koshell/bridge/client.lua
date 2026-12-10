@@ -102,7 +102,7 @@ local function request(values, opts, on_done, schedule)
       method = opts.method or "GET",
       headers = headers,
       body = body,
-      insecure = true, -- a bridge on a home network usually has its own certificate
+      cafile = values.bridge_ca_file,
       timeout = tonumber(opts.timeout) or Client.TIMEOUT,
     }, function(ok, result, err)
     if stopped then return end
@@ -284,7 +284,7 @@ function Client.download_file(values, path, dest_path, on_done, schedule)
   return Http.downloadAsync(dest_path, {
     url = url,
     headers = Client.headers(values),
-    insecure = true,
+    cafile = values.bridge_ca_file,
     timeout = 120,
   }, on_done, schedule)
 end

@@ -20,15 +20,13 @@ local ltn12 = require("ltn12")
 local Util = require("koshell.core.util")
 local Log = require("koshell.core.logger")
 
-local ok_https, https = pcall(require, "ssl.https")
-if not ok_https then https = nil end
-
 local ok_ffi, ffi = pcall(require, "ffi")
 if not ok_ffi then ffi = nil end
 
 local ok_ffiutil, ffiutil = pcall(require, "ffi/util")
 if not ok_ffiutil then ffiutil = nil end
 
+local TLS = require("koshell.api.tls")
 local Http = {}
 
 Http.DEFAULT_TIMEOUT = 120
@@ -199,6 +197,13 @@ function Http.probe(url, opts)
     return false, nil, parse_err
   end
   local key = parsed.scheme .. "://" .. parsed.host .. ":" .. tostring(parsed.port)
+  local peer = parsed
+  if http.PROXY then
+    local proxy, err = TLS.parse_proxy(http.PROXY)
+    if not proxy then return false, nil, err end
+    peer = proxy
+    key = key .. " via " .. proxy.host .. ":" .. proxy.port
+  end
   local now = os.time()
   local cached = probe_cache[key]
   if cached and not opts.force then
@@ -211,7 +216,7 @@ function Http.probe(url, opts)
 
   local timeout = tonumber(opts.connect_timeout) or Http.CONNECT_TIMEOUT
   local started = os.time()
-  local ok, connect_err, skipped = Http.connect_host(parsed.host, parsed.port, timeout)
+  local ok, connect_err, skipped = Http.connect_host(peer.host, peer.port, timeout)
   local info = {
     host = parsed.host,
     port = parsed.port,
@@ -224,7 +229,7 @@ function Http.probe(url, opts)
     return true, info
   end
   if not ok then
-    local message = Http.describe_connect_error(parsed, connect_err, timeout)
+    local message = Http.describe_connect_error(peer, connect_err, timeout)
     probe_cache[key] = { ok = false, info = info, err = message, at = now }
     return false, info, message
   end
@@ -318,7 +323,7 @@ local function redirect_error(from, to, opts)
   end
 
   local method = tostring(opts.method or "GET"):upper()
-  local protected = opts.redirect_same_origin or opts.body ~= nil or (method ~= "GET" and method ~= "HEAD")
+  local protected = opts.redirect_same_origin or (opts.cafile and opts.cafile ~= "") or opts.body ~= nil or (method ~= "GET" and method ~= "HEAD")
   for name in pairs(opts.headers or {}) do
     if CREDENTIAL_HEADERS[tostring(name):lower()] then protected = true end
   end
@@ -329,7 +334,7 @@ local function redirect_error(from, to, opts)
 end
 
 --- One blocking request. `opts`: url, method, headers, body, timeout,
---- content_type, insecure. Never throws: a failure comes back as ok=false with
+--- content_type, cafile. Never throws: a failure comes back as ok=false with
 --- a sentence a user can read.
 ---
 --- Redirects are followed here rather than by LuaSocket, which follows them
@@ -412,7 +417,6 @@ function Http.request_once(opts)
   end
 
   local timeout = tonumber(opts.timeout) or Http.DEFAULT_TIMEOUT
-  local transport = http
   local request_options = {
     url = url,
     method = opts.method or (opts.body and "POST" or "GET"),
@@ -423,20 +427,13 @@ function Http.request_once(opts)
     request_options.source = ltn12.source.string(opts.body)
   end
 
-  if Util.starts_with(url, "https://") then
-    if not https then
-      return false, nil, "this KOReader build has no HTTPS support"
-    end
-    transport = https
-    -- A caller can opt in to an unverified connection for a self-signed bridge.
-    -- Other callers use the KOReader build's LuaSec settings.
-    if opts.insecure then
-      request_options.protocol = "any"
-      request_options.options = { "all", "no_sslv2", "no_sslv3" }
-      request_options.verify = "none"
-    end
+  local transport = http.request
+  if url:sub(1, 8) == "https://" then
+    local origin, err = Http.parse_url(url)
+    if not origin then return false, nil, err end
+    transport, err = TLS.transport(http, request_options, origin.host, opts.cafile, timeout)
+    if not transport then return false, nil, err end
   end
-
   -- Connect and receive are different budgets, deliberately. A dead network
   -- must fail fast (CONNECT_TIMEOUT) so the retry and the backup provider can
   -- do their work while the reader is still watching; a *slow* answer must
@@ -463,8 +460,6 @@ function Http.request_once(opts)
     -- socket uses while waiting for the first byte, and that wait is exactly
     -- the reasoning model's thinking time.
     socketutil:set_timeout(timeout, timeout)
-  elseif transport == https and https then
-    https.TIMEOUT = timeout
   end
 
   local chunks = {}
@@ -489,7 +484,7 @@ function Http.request_once(opts)
     end
     return 1
   end
-  local ok, first, status, headers_in, status_line = pcall(transport.request, request_options)
+  local ok, first, status, headers_in, status_line = pcall(transport, request_options)
   if over_cap then
     return false, nil, "the server's answer was larger than "
       .. Util.format_bytes(body_cap)
@@ -508,9 +503,7 @@ function Http.request_once(opts)
     if parsed then
       local message = Http.describe_connect_error(parsed, reason, connect_timeout)
       if Http.is_tls_error(reason) then
-        message = message .. ". The secure connection was refused: this reader's "
-          .. "TLS library and the service may not agree, or the service may be "
-          .. "down for a moment. Try again in a minute."
+        message = message .. ". Check the reader's clock, server address and trusted CA certificate."
       end
       return false, nil, message
     end
@@ -524,7 +517,7 @@ function Http.request_once(opts)
   }
 end
 
---- One blocking download to a file. `opts`: url, headers, timeout, insecure.
+--- One blocking download to a file. `opts`: url, headers, timeout, cafile.
 --- Never throws: a failure comes back as ok=false with a sentence, and the
 --- partial file is removed so a cut download never looks like a whole one.
 --- The response is *streamed* to storage through a sink — it never lands in
@@ -542,7 +535,6 @@ function Http.download(dest_path, opts)
   headers["Accept-Encoding"] = headers["Accept-Encoding"] or "identity"
 
   local timeout = tonumber(opts.timeout) or Http.DEFAULT_TIMEOUT
-  local transport = http
   local request_options = {
     url = url,
     method = opts.method or "GET",
@@ -554,16 +546,11 @@ function Http.download(dest_path, opts)
     headers["Content-Length"] = tostring(#opts.body)
     headers["Content-Type"] = headers["Content-Type"] or "application/json"
   end
-  if Util.starts_with(url, "https://") then
-    if not https then return false, nil, "this KOReader build has no HTTPS support" end
-    transport = https
-    if opts.insecure then
-      request_options.protocol = "any"
-      request_options.options = { "all", "no_sslv2", "no_sslv3" }
-      request_options.verify = "none"
-    end
+  local transport = http.request
+  if origin.scheme == "https" then
+    transport, url_err = TLS.transport(http, request_options, origin.host, opts.cafile, timeout)
+    if not transport then return false, nil, url_err end
   end
-
   local connect_timeout = tonumber(opts.connect_timeout) or Http.CONNECT_TIMEOUT
   if opts.probe_connection ~= false then
     local reachable, _, probe_err = Http.probe(url, { connect_timeout = connect_timeout })
@@ -572,8 +559,6 @@ function Http.download(dest_path, opts)
   local socketutil_ok, socketutil = pcall(require, "socketutil")
   if socketutil_ok and socketutil and type(socketutil.set_timeout) == "function" then
     socketutil:set_timeout(timeout, timeout)
-  elseif transport == https and https then
-    https.TIMEOUT = timeout
   end
 
   local handle, open_err = io.open(dest_path, "wb")
@@ -604,7 +589,7 @@ function Http.download(dest_path, opts)
     return 1
   end
 
-  local ok, first, status, headers_in, status_line = pcall(transport.request, request_options)
+  local ok, first, status, headers_in, status_line = pcall(transport, request_options)
   local closed = handle:close()
   if not closed then write_failed = true end
 

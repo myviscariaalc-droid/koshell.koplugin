@@ -32,6 +32,10 @@ Tools.BRIDGE_FILES = {
   make_directory = true, remove_path = true, search_files = true,
 }
 
+function Tools.chat_tool(name)
+  return name == "name_chat" or name == "ask_reader" or name == "web_search" or name == "fetch_page"
+end
+
 Tools.specs = {
   { type = "function", ["function"] = {
     name = "name_chat", description = "Give this conversation a recognizable 3 to 8 word title about its actual topic. Do this once early; update if the topic changes. Changes only chat metadata.",
@@ -377,11 +381,16 @@ function Tools.for_api(values, bridge_search, opts)
     -- the bridge, there is nowhere left to run one.
     local can_device = device_ok and mode ~= "bridge"
     for name in pairs(Tools.BRIDGE_FILES) do allowed_names[name] = nil end
-    if not can_device then allowed_names.run_shell = nil end
+    if not can_device then
+      allowed_names.run_shell, allowed_names.check_job, allowed_names.kill_job = nil, nil, nil
+    end
   end
 
   for _, spec in ipairs(Tools.specs) do
     local name = spec["function"].name
+    if mode == "chat" and not Tools.chat_tool(name) then
+      allowed_names[name] = nil
+    end
     if name == "run_shell" then
       -- The reader's "commands run on" choice narrows what the model is
       -- offered. In device-only mode with device commands switched off there
@@ -509,7 +518,7 @@ end
 --- with credentials uses the reader, as does every reader-only session.
 function Tools.search_uses_bridge(values, bridge_search, opts)
   opts = opts or {}
-  if Settings.run_target(values) == "device" or opts.bridge_down then return false end
+  if Settings.run_target(values) == "chat" or Settings.run_target(values) == "device" or opts.bridge_down then return false end
   if not Tools.bridge_search_ready(bridge_search) then return false end
   local search = Settings.search(values)
   return search.provider == "auto" or not Settings.search_configured(values)
@@ -542,6 +551,7 @@ function Tools.withheld_reason(name, values, bridge_search, opts)
     local _, err = Settings.local_search(values)
     return err or "web use is switched off"
   end
+  if Settings.run_target(values) == "chat" and not Tools.chat_tool(name) then return "Chat & web is selected" end
   if Settings.run_target(values) == "device" and Tools.BRIDGE_FILES[name] then
     return "this reader is selected; use run_shell on the reader instead of a bridge tool"
   end
@@ -767,6 +777,9 @@ function Tools.run(values, call, on_done, schedule, opts)
   opts = opts or {}
   local args = call.args or {}
   local name = call.name
+  if Settings.run_target(values) == "chat" and not Tools.chat_tool(name) then
+    return on_done(false, nil, "Chat & web is selected. File and shell tools are off.")
+  end
   if Settings.run_target(values) == "device" then
     local bridge_job = (name == "check_job" or name == "kill_job")
       and not DeviceExec.is_device_job(args.job_id)
@@ -812,7 +825,7 @@ function Tools.run(values, call, on_done, schedule, opts)
   elseif name == "edit_file" then
     return Client.files_edit(values, {
       path = args.path, find = args.find, replace = args.replace,
-      replace_all = args.replace_all,
+      replace_all = args.replace_all, expected_revision = call.review_revision,
     }, on_done, schedule)
   elseif name == "make_directory" then
     return Client.files_mkdir(values, { path = args.path }, on_done, schedule)
@@ -850,7 +863,7 @@ function Tools.run(values, call, on_done, schedule, opts)
       on_done(false, nil, "web access is switched off in Web search or Permissions settings")
       return function() end
     end
-    if Settings.run_target(values) == "device" or opts.bridge_down then
+    if Settings.run_target(values) == "chat" or Settings.run_target(values) == "device" or opts.bridge_down then
       return DeviceWeb.fetch(values, args, on_done, schedule)
     end
     return Client.fetch(values, {

@@ -111,6 +111,41 @@ class SessionsApiTest(unittest.TestCase):
         status, _gone = self.request("GET", "/sessions/read?id=20261024-150000")
         self.assertEqual(status, 404)
 
+    def test_delete_is_idempotent_and_rejects_late_mirrors(self):
+        record = {"id": "reading-notes", "title": "Poetry", "transcript": []}
+        self.assertEqual(self.request("POST", "/sessions/save", record)[0], 200)
+        for _ in range(2):
+            self.assertEqual(self.request("POST", "/sessions/delete", {"id": record["id"]})[0], 200)
+        self.assertNotEqual(self.request("POST", "/sessions/save", record)[0], 200)
+        self.assertEqual(self.request("GET", "/sessions/list")[1]["sessions"], [])
+
+    def test_edit_and_undo_require_the_reviewed_file_version(self):
+        path = Path(self._directory.name) / "notes.txt"
+        path.write_text("First line.\n")
+        args = {"path": "notes.txt", "find": "First", "replace": "Second"}
+        status, preview = self.request("POST", "/files/preview-edit", args)
+        self.assertEqual(status, 200)
+        self.assertIn("+Second line.", preview["diff"])
+        self.assertEqual(path.read_text(), "First line.\n")
+        path.write_text("First line.\nMore notes.\n")
+        self.assertNotEqual(self.request("POST", "/files/edit", dict(args, expected_revision=preview["revision"]))[0], 200)
+        _, preview = self.request("POST", "/files/preview-edit", args)
+        status, edit = self.request("POST", "/files/edit", dict(args, expected_revision=preview["revision"]))
+        self.assertEqual(status, 200)
+        undo = {"undo_id": edit["undo_id"]}
+        _, preview = self.request("POST", "/files/undo-edit", undo)
+        self.assertIn("+First line.", preview["diff"])
+        path.write_text("Another edit.\n")
+        status, _ = self.request("POST", "/files/undo-edit", dict(undo, expected_revision=preview["revision"]))
+        self.assertNotEqual(status, 200)
+        self.assertEqual(path.read_text(), "Another edit.\n")
+        _, preview = self.request("POST", "/files/undo-edit", undo)
+        self.assertIn("-Another edit.", preview["diff"])
+        restore = dict(undo, expected_revision=preview["revision"])
+        self.assertEqual(self.request("POST", "/files/undo-edit", restore)[0], 200)
+        self.assertEqual(path.read_text(), "First line.\nMore notes.\n")
+        self.assertNotEqual(self.request("POST", "/files/undo-edit", restore)[0], 200)
+
     def test_the_newest_part_is_what_a_long_chat_keeps(self):
         entries = [{"kind": "note", "text": "event %03d" % number}
                    for number in range(1, 2001)]

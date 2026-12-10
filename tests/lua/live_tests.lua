@@ -599,6 +599,50 @@ else
     t:contains(contents[#contents], "recursive delete")
   end)
 
+  Runner.test("approval previews the actual bridge edit and a stale approval preserves the newer file", function(t)
+    local path = WORKSPACE .. "/review.txt"
+    local function write(text)
+      local file = assert(io.open(path, "wb"))
+      file:write(text)
+      file:close()
+    end
+    local function read()
+      local file = assert(io.open(path, "rb"))
+      local text = file:read("*a")
+      file:close()
+      return text
+    end
+    for _, stale in ipairs({ false, true }) do
+      write("Before\n")
+      llm_reset()
+      script({
+        assistant("", { { "edit_file", { path = "review.txt", find = "Before", replace = "After" } } }),
+        assistant("Reviewed."),
+      })
+      local session, record = run_session("Review my text edit", { dialogs = { on_approve = function(decision, handlers)
+        t:contains(decision.detail, "-Before")
+        t:contains(decision.detail, "+After")
+        t:eq(read(), "Before\n", "preview did not write")
+        if stale then write("Before\nA later revision\n") end
+        handlers.run()
+      end } })
+      t:eq(#record.approvals, 1)
+      t:eq(session.state, "done")
+      t:eq(read(), stale and "Before\nA later revision\n" or "After\n")
+      local undo
+      for _, event in ipairs(session.transcript) do
+        if event.meta and event.meta.undo then undo = event.meta.undo end
+      end
+      if stale then
+        t:eq(undo, nil)
+        t:contains(transcript_of(session), "changed during review")
+      else
+        t:check(undo and #undo.id == 32)
+        t:eq(undo.bridge, BRIDGE)
+      end
+    end
+  end)
+
   llm_reset()
   script({
     assistant("", { { "run_shell", { command = "echo one" } } }),

@@ -790,6 +790,11 @@ function Dialogs.finished(session, handlers)
         }
       end },
   }
+  if session.book_source and session.plugin and session.plugin.save_book_note then
+    buttons[#buttons + 1] = { text = _("Save answer as a note"), callback = function()
+      session.plugin:save_book_note(session.book_source, session.answer)
+    end }
+  end
   if handlers.export_callback then
     buttons[#buttons + 1] = {
       text = _("Export this chat"),

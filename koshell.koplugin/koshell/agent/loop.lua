@@ -270,6 +270,7 @@ function Loop:_invalidate_work()
   Titles.cancel(self)
   self._startup_resume = self.startup_pending or self._startup_resume
   self._work_generation = self._work_generation + 1
+  if self.checking_machine then self.checking_machine, self.machine_needs_refresh = nil, true end
   self.tick = self.tick + 1
   local request, tool, preflight = self.request_cancel, self.tool_cancel, self.preflight_cancel
   self.request_cancel, self.tool_cancel, self.preflight_cancel = nil, nil, nil
@@ -509,26 +510,25 @@ end
 
 --- --------------------------------------------------------------- preflight
 
---- Ask the bridge what machine this is, then build the system prompt from the
---- answer. An unreachable bridge stops the session: every tool would fail, and
---- saying so plainly is better than a long attempt that goes nowhere.
-function Loop:_load_machine(text)
-  local generation = self._work_generation
-  if Settings.run_target(self.values) == "device" then
-    self.health, self.policy_data, self.bridge_error = nil, nil, nil
-    self.bridge_down = false
-    return self:_begin(text)
-  end
+-- Refresh the selected machine at startup or before the next round after changing it.
+function Loop:_load_machine(text, ready)
+  local generation, target = self._work_generation, Settings.run_target(self.values)
+  ready = ready or function() self:_begin(text) end
+  self.machine_needs_refresh = false
   self.health, self.policy_data, self.bridge_error = nil, nil, nil
-  self.bridge_down = false
-  if Util.is_empty(self.values.bridge_url) then
-    self.bridge_down = true
-    return self:_begin(text)
+  self.bridge_down = target == "chat" or (target ~= "device" and Util.is_empty(self.values.bridge_url))
+  if target == "device" or self.bridge_down then return ready() end
+  local function changed()
+    if self.machine_needs_refresh then
+      self:_load_machine(text, ready)
+      return true
+    end
   end
   local health_done = false
   self.client.health(self.values, function(ok, health, err)
     if health_done or not self:_current_work(generation) then return end
     health_done = true
+    if changed() then return end
     if not ok then
       -- The bridge is the way to the *other* machine. When it cannot be
       -- reached, the reader is not left with nothing at all: the AI can still
@@ -539,10 +539,8 @@ function Loop:_load_machine(text)
       -- bridge look like a broken plugin.
       self.bridge_down = true
       self.bridge_error = tostring(err)
-      self:note("note", "The machine behind the bridge could not be reached ("
-        .. Util.one_line(tostring(err), 120) .. "). This session can still work "
-        .. "on this e-reader itself, but not on that machine.")
-      self:_begin(text)
+      self:note("note", "The computer bridge could not be reached (" .. Util.one_line(tostring(err), 120) .. ").")
+      ready()
       return
     end
     self.health = health
@@ -550,13 +548,14 @@ function Loop:_load_machine(text)
     self.client.policy(self.values, function(policy_ok, policy_data, policy_err)
       if policy_done or not self:_current_work(generation) then return end
       policy_done = true
+      if changed() then return end
       if policy_ok then
         self.policy_data = policy_data
       else
         self:note("note", "The bridge would not describe its rules (" .. tostring(policy_err)
           .. "), so some of what the AI knows about this machine is missing.")
       end
-      self:_begin(text)
+      ready()
     end, self.schedule)
   end, self.schedule)
 end
@@ -572,7 +571,9 @@ Loop.MENTION_MAX_CHARS_PER_FILE = 8000
 Loop.MENTION_MAX_CHARS_TOTAL = 24000
 function Loop:_begin(text)
   local facts = {}
-  if Settings.run_target(self.values) == "device" then
+  if Settings.run_target(self.values) == "chat" then
+    facts[#facts + 1] = "Chat and web only. Use reader-side web tools when enabled."
+  elseif Settings.run_target(self.values) == "device" then
     facts[#facts + 1] = "Work on this e-reader itself. Use run_shell for local commands and files. The computer behind the bridge is not selected."
   elseif self.health then
     facts[#facts + 1] = "You are on " .. tostring(self.health.host or "a machine")
@@ -614,7 +615,9 @@ function Loop:_begin(text)
   if self.context then
     facts[#facts + 1] = tostring(self.context):sub(1, 8000)
   end
-  if self.values.plan_mode then
+  if Settings.run_target(self.values) == "chat" then
+    self:note("note", "Chat & web")
+  elseif self.values.plan_mode then
     facts[#facts + 1] = "Mode: PLAN. Investigate and write up the plan as your "
       .. "answer; do not run anything that changes the machine."
   else
@@ -626,8 +629,8 @@ function Loop:_begin(text)
   elseif self.health then
     self:note("note", "Working on " .. tostring(self.health.host or "the machine")
       .. " as " .. tostring(self.health.user or "?"))
-  else
-    self:note("note", "Working on this e-reader itself (the bridge is unreachable)")
+  elseif Settings.run_target(self.values) ~= "chat" then
+    self:note("note", "The computer bridge is unavailable.")
   end
 
   local _, mentioned = Util.mentions(text)
@@ -635,6 +638,10 @@ function Loop:_begin(text)
     -- Leave paths in the prompt for the local shell. Attaching through the
     -- bridge here used to give the model the Pi's copy of the same filename.
     self:note("note", "Read the mentioned local files with run_shell: " .. table.concat(mentioned, ", "))
+    mentioned = {}
+  end
+  if Settings.run_target(self.values) == "chat" and #mentioned > 0 then
+    self:note("note", "Chat & web has no file access. Mentioned paths were left as text.")
     mentioned = {}
   end
   if self.bridge_down and #mentioned > 0 then
@@ -1595,7 +1602,14 @@ function Loop:_check_connection()
 end
 
 function Loop:_think()
-  if not self:can_act() or self.request_pending or self.startup_pending then return end
+  if not self:can_act() or self.request_pending or self.startup_pending or self.checking_machine then return end
+  if self.machine_needs_refresh then
+    self.checking_machine = true
+    return self:_load_machine(nil, function()
+      self.checking_machine = nil
+      self:_think()
+    end)
+  end
   -- Before spending a long request on a provider, prove the cheap parts: the
   -- settings are complete and the host answers a TCP connect. This is once per
   -- provider per session, and re-armed by a fallback, a resume or a retry.
@@ -1711,14 +1725,17 @@ end
 --- those: the next round writes a snapshot at once rather than waiting out the
 --- throttle of the attempt before it.
 function Loop:apply_settings(values)
-  local old_target = Settings.run_target(self.values)
-  self.values = Util.shallow_copy(values)
-  if old_target ~= Settings.run_target(values) then
+  local target = Settings.run_target(values)
+  if Settings.run_target(self.values) ~= target or Client.base_url(self.values) ~= Client.base_url(values) then
     self.remembered, self.round_allow = {}, nil
-    self.log_built = nil
-    self:note("note", "Commands now run on " .. (Settings.run_target(values) == "device"
-      and "this reader" or Settings.run_target(values) == "bridge" and "the computer" or "both machines"))
+    self.health, self.policy_data, self.bridge_error = nil, nil, nil
+    self.bridge_down, self.machine_needs_refresh = target ~= "device", true
+    self.system_facts = self.context
+    local destinations = { device = "this reader", bridge = "the computer", both = "both machines" }
+    self:note("note", target == "chat" and "Chat & web selected. Shell and file tools are off."
+      or "Commands now run on " .. destinations[target])
   end
+  self.values = Util.shallow_copy(values)
   self.log_built = nil
   self.connection_checked = nil
 end
@@ -2514,7 +2531,7 @@ function Loop:_next_tool()
         callback()
       end
     end
-    self.dialogs.approve(decision, {
+    local handlers = {
       run = once(function()
         session:note("tool", decision.summary .. " -- you approved it")
         session:_run_call(call, decision)
@@ -2561,7 +2578,26 @@ function Loop:_next_tool()
         session:note("note", "You stopped this session at the approval step.")
         session:cancel("stopped at your request")
       end),
-    })
+    }
+    if call.name == "edit_file" and self.health and self.health.edit_review then
+      local base = Client.base_url(self.values)
+      local finished = false
+      local cancel = self.client.request(self.values, {
+        method = "POST", path = "/files/preview-edit", payload = call.args, retry = true,
+      }, function(ok, preview, err)
+        if finished or not session:_current_work(generation) then return end
+        finished, session.tool_cancel = true, nil
+        if not ok or not preview or not preview.revision then
+          return session:_answer_call(call, false, nil, err or "Could not preview the edit.")
+        end
+        call.review_revision, call.review_base = preview.revision, base
+        decision.detail = tostring(preview.path) .. "\n\n" .. tostring(preview.diff or "")
+        session.dialogs.approve(decision, handlers)
+      end, self.schedule)
+      if not finished then self.tool_cancel = cancel end
+    else
+      self.dialogs.approve(decision, handlers)
+    end
     return
   end
 
@@ -2611,6 +2647,12 @@ end
 function Loop:_run_call(call, decision)
   if self.cancelled or not self:can_act() then return end
   local generation, values = self._work_generation, self.values
+  if Settings.run_target(values) == "chat" and not Tools.chat_tool(call.name) then
+    return self:_answer_call(call, false, nil, "Chat & web is selected.")
+  end
+  if call.review_base and (call.review_base ~= Client.base_url(values) or not values.allow_writes) then
+    return self:_answer_call(call, false, nil, "The bridge or file permissions changed. Review the edit again.")
+  end
   if call.name == "run_shell" and decision.run_target
       and decision.run_target ~= Settings.resolve_run_target(self.values, (call.args or {}).target) then
     -- A destination can change while an approval is on screen. Never execute
@@ -2745,6 +2787,7 @@ function Loop:_run_call(call, decision)
   self:status(decision.summary, nil, "running")
   local completed, request = false, {}
   self._tool_request = request
+  if call.name == "edit_file" then call.edit_bridge = Client.base_url(values) end
   local cancel_tool = self.tools.run(values, call, function(ok, data, err)
     if completed or not self:_current_work(generation) or self._tool_request ~= request then return end
     completed = true
@@ -2976,7 +3019,11 @@ function Loop:_answer_call(call, ok, data, err)
         .. "with what you have.]\n" .. tostring(content or "")
     end
     local line = self.tools.outcome_line(call.name, true, data)
-    self:note("tool", "done -- " .. line)
+    local undo
+    if call.name == "edit_file" and type(data) == "table" and type(data.undo_id) == "string" then
+      undo = { id = data.undo_id, path = data.path, bridge = call.edit_bridge }
+    end
+    self:note("tool", "done -- " .. line, undo and { undo = undo })
     local digest = ""
     pcall(function()
       if self.tools.result_digest then

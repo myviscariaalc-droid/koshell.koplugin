@@ -20,7 +20,7 @@ end
 
 Runner.group("Device jobs: recovery and child process cancellation")
 
-Runner.test("a recovered device job keeps its directory and Stop kills a TERM-resistant child", function(t)
+local function recovered_job(t)
   local values = Util.merge(Settings.defaults, {
     device_work_dir = stubs.settings_dir, device_command_timeout = 15,
   })
@@ -65,7 +65,11 @@ Runner.test("a recovered device job keeps its directory and Stop kills a TERM-re
   if child and alive(child) then os.execute("kill -KILL " .. tostring(child) .. " 2>/dev/null") end
   os.remove(pid_path)
   assert(ok, err)
-end)
+end
+
+if jit.os == "Linux" then
+  Runner.test("a recovered device job keeps its directory and Stop kills a TERM-resistant child", recovered_job)
+end
 
 Runner.test("device recovery rejects paths outside the plugin's job id format", function(t)
   for _, id in ipairs({ "device:../../other", "device:1-2/other", "../pid", "device:-1-2" }) do

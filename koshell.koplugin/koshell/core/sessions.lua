@@ -63,7 +63,7 @@ Sessions.text_path = text_path
 function Sessions.remote_enabled(values)
   values = values or Settings.values()
   if values == nil or type(values) ~= "table" then return false end
-  if values.save_sessions_remote == false then return false end
+  if values.save_sessions_remote == false or Settings.run_target(values) == "chat" then return false end
   return Util.trim(values.bridge_url or "") ~= ""
 end
 
@@ -152,13 +152,14 @@ function Sessions.save(session, opts)
   session.title = title
   session.title_source = session.title_source or "automatic"
   if not session.saved_id and not opts.id then
-    local candidate = os.date("%Y%m%d-%H%M%S")
-    local suffix = 0
-    while lfs.attributes(path_for(candidate), "mode") do
-      suffix = suffix + 1
-      candidate = os.date("%Y%m%d-%H%M%S") .. "-" .. suffix
-    end
-    session.saved_id = candidate
+    -- Keep chronological sorting on old readers while making the bridge ID unique across devices.
+    local random = io.open("/dev/urandom", "rb")
+    local bytes = random and random:read(16)
+    if random then random:close() end
+    if not bytes or #bytes ~= 16 then return nil, "could not generate a unique chat ID" end
+    session.saved_id = os.date("%Y%m%d-%H%M%S") .. "-" .. bytes:gsub(".", function(byte)
+      return string.format("%02x", byte:byte())
+    end)
   end
 
   -- Newest lines first, until the byte budget is spent, then back into order:
@@ -178,7 +179,8 @@ function Sessions.save(session, opts)
       dropped = true
       break
     end
-    kept[#kept + 1] = { kind = entry.kind, text = text }
+    local undo = type(entry.meta) == "table" and entry.meta.undo
+    kept[#kept + 1] = { kind = entry.kind, text = text, meta = undo and { undo = undo } or nil }
     used = used + #text * 2 + 40
   end
   local transcript = {}
@@ -428,22 +430,55 @@ function Sessions.rename(id, title, values, on_done)
   on_done(local_saved, local_saved and nil or "that chat could not be renamed")
 end
 
+local deleting = {}
+
+-- Scope each pending delete to the bridge that held the chat. The queue survives a restart.
+function Sessions.pending_deletes(values)
+  local all = Settings.open():readSetting("pending_chat_deletes") or {}
+  return all[Client.base_url(values)] or {}
+end
+
+local function set_pending(base, id, pending)
+  local store = Settings.open()
+  local all = store:readSetting("pending_chat_deletes") or {}
+  local queue = all[base] or {}
+  queue[id] = pending or nil
+  all[base] = next(queue) and queue or nil
+  store:saveSetting("pending_chat_deletes", all)
+  store:flush()
+end
+
+function Sessions.sync_deletes(values)
+  if not Sessions.remote_enabled(values) then return end
+  local base = Client.base_url(values)
+  if deleting[base] then return end
+  local id = next(Sessions.pending_deletes(values))
+  if not id then return end
+  -- Each request can fork a process on the reader. Drain the queue one at a time.
+  deleting[base] = true
+  Client.sessions_delete(values, id, function(ok)
+    deleting[base] = nil
+    if not ok then return end
+    set_pending(base, id, false)
+    Sessions.sync_deletes(values)
+  end)
+end
+
 function Sessions.delete(id, values)
-  os.remove(path_for(id))
-  os.remove(text_path(id))
-  os.remove(Sessions.dir .. "/metadata/" .. tostring(id) .. ".json")
-  os.remove(Sessions.dir .. "/continuations/" .. tostring(id) .. ".json")
-  -- The machine's copy goes too, when there is one. Best effort, because the
-  -- machine may be unreachable — the local copies are already gone either way.
-  if Sessions.remote_enabled(values) then
-    pcall(function()
-      Client.sessions_delete(values or Settings.values(), id, function(removed, data, err)
-        if not removed then
-          Log.dbg("the machine's copy of a deleted session stayed:", tostring(err))
-        end
-      end)
-    end)
+  values = values or Settings.values()
+  if type(id) ~= "string" or not id:match("^[%w_.-]+$") then return nil, "Invalid chat ID." end
+  local remote = Sessions.remote_enabled(values)
+  if remote then set_pending(Client.base_url(values), id, true) end
+  for _, path in ipairs({ path_for(id), text_path(id), Sessions.dir .. "/metadata/" .. id .. ".json",
+      Sessions.dir .. "/continuations/" .. id .. ".json" }) do
+    if lfs.attributes(path, "mode") and not os.remove(path) then
+      return nil, "The chat could not be removed from this reader."
+    end
   end
+  local resume = Sessions.load_resume()
+  if resume and resume.saved_id == id then Sessions.remove_resume() end
+  if remote then Sessions.sync_deletes(values) end
+  return true, remote and Sessions.pending_deletes(values)[id] and "Pending deletion on computer." or nil
 end
 
 --- One saved session as display text, from wherever it lives. The machine
@@ -481,7 +516,7 @@ end
 -- Opening a saved chat never starts a job or sends an AI request. Older
 -- records rebuild conversational context from their bounded visible history.
 function Sessions.continuation(id, values, done)
-  if type(id) ~= "string" or not id:match("^[%w_-]+$") then return done(nil, "invalid chat ID") end
+  if type(id) ~= "string" or not id:match("^[%w_.-]+$") then return done(nil, "invalid chat ID") end
   local handle = io.open(Sessions.dir .. "/continuations/" .. id .. ".json", "rb")
   if handle then
     local _, cap = Sessions.resume_caps(values)
@@ -506,7 +541,7 @@ function Sessions.continuation(id, values, done)
       local entry = record.transcript[index]
       local text = Util.prefix(entry.text, 8000)
       if bytes + #text > 120000 then dropped = true; break end
-      table.insert(transcript, 1, { kind = entry.kind, text = text })
+      table.insert(transcript, 1, { kind = entry.kind, text = text, meta = entry.meta })
       bytes = bytes + #text
       if entry.kind == "user" or entry.kind == "assistant" then
         table.insert(messages, 2, { role = entry.kind, content = text })

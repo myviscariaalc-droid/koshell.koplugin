@@ -50,6 +50,14 @@ local function exercise(test)
   if not ok then error(err) end
 end
 
+local function button(widget, label)
+  if widget.text == label and widget.callback then return widget end
+  for _, child in ipairs(widget) do
+    local found = button(child, label)
+    if found then return found end
+  end
+end
+
 local function outgoing(plugin, values)
   local session = Loop.new(plugin, { values = values,
     dialogs = plugin:session_dialogs(), schedule = function() end })
@@ -74,14 +82,10 @@ Runner.test("New chat stops and saves the old run and sends a fresh conversation
     local previous = p._chat_page
     p._chat_composer:set_text("Unsent reply to the previous chat")
     p._chat_composer:show_keyboard()
-    local function find(widget)
-      if widget.text == "New chat" and widget.callback then return widget end
-      for _, child in ipairs(widget) do local found = find(child) if found then return found end end
-    end
-    local button = find(previous)
-    t:check(button ~= nil, "New chat is available during the old run")
-    button.callback()
-    button.callback()
+    local new_chat = button(previous, "New chat")
+    t:check(new_chat ~= nil, "New chat is available during the old run")
+    new_chat.callback()
+    new_chat.callback()
     t:eq(p.session, old, "finish routing the tap before replacing native widgets")
     stubs.drain(nil, { horizon = 0 })
     t:eq(cancelled, 1)
@@ -222,5 +226,80 @@ Runner.test("opening the app after New chat keeps it empty until a message is se
     t:eq(p:current_session(), nil)
     t:eq(p._chat_new_chat, true)
     t:eq(p._chat_composer:text(), "")
+  end)
+end)
+
+Runner.test("first Send works with no bridge and with an explicitly disabled computer", function(t)
+  for _, destination in ipairs({ "bridge", "chat" }) do
+    exercise(function(p, values)
+      values.run_target = destination
+      values.bridge_url = destination == "chat" and "http://paired.example" or ""
+      local blocked = false
+      p.show_bridge_settings = function() blocked = true end
+      App.new_chat(p)
+      p._chat_composer:set_text("What is a sonnet?")
+      p._chat_page:onSendMessage()
+      stubs.drain(nil, { horizon = 0 })
+      t:eq(blocked, false)
+      t:check(p.session and p.session.test_replies and #p.session.test_replies == 1)
+      local tools = require("koshell.agent.tools")
+      for _, spec in ipairs(tools.for_api(values)) do
+        t:check(tools.chat_tool(spec["function"].name))
+      end
+      local decision = require("koshell.agent.policy").evaluate({ name = "read_file", args = { path = "notes.txt" } }, values, {})
+      t:eq(decision.allowed, false)
+      p.session.test_replies[1](true, { content = "A fourteen-line poem.", tool_calls = {}, raw = {} })
+      t:eq(p.session.state, "done")
+    end)
+  end
+end)
+
+Runner.test("a passage opens the closed chat and the answer notes the original selection", function(t)
+  exercise(function(p, values)
+    values.open_live_window = false
+    local doc = { getCurrentPage = function() return 7 end }
+    local original = { text = "A little light", pos0 = { page = 7, x = 1, y = 3 },
+      pos1 = { page = 7, x = 4, y = 3 } }
+    local annotations, edits, closes = {}, {}, 0
+    local highlight = { selected_text = original, highlightFromHoldPos = function() end,
+      onClose = function() closes = closes + 1 end,
+      saveHighlight = function(self, extend)
+        t:eq(extend, false)
+        t:eq(self.selected_text.pos0.x, 1)
+        annotations[#annotations + 1] = self.selected_text
+        return #annotations
+      end,
+      editNote = function(_, index, fresh, answer)
+        edits[#edits + 1] = { index, fresh, answer }
+      end }
+    p.ui.document, p.ui.highlight, p.ui.annotation = doc, highlight, { annotations = annotations }
+    App.show(p, nil, {})
+    App.close(p)
+    p:choose_selection_action(highlight)
+    local explain = assert(button(p._chat_page, "Explain without spoilers"))
+    original.pos0.x, original.text = 99, "An unrelated selection"
+    explain.callback()
+    stubs.drain(nil, { horizon = stubs.clock })
+    local session = p.session
+    t:eq(closes, 1)
+    t:eq(p._chat_session, session)
+    t:contains(session.messages[2].content, "using only this passage")
+    t:contains(session.messages[2].content, "A little light")
+    session.test_replies[1](true, { content = "The lamp lights the room.", tool_calls = {}, raw = {} })
+    stubs.drain(nil, { horizon = stubs.clock })
+    local save = assert(button(p._chat_page, "Save answer as a note"))
+    save.callback()
+    stubs.drain(nil, { horizon = stubs.clock })
+    t:eq(#annotations, 1)
+    t:eq(edits[1][1], 1)
+    t:eq(edits[1][2], true)
+    t:eq(edits[1][3], "The lamp lights the room.")
+    t:eq(highlight.selected_text, original)
+    p:save_book_note(session.book_source, session.answer)
+    t:eq(#annotations, 1)
+    t:eq(edits[2][2], false)
+    p.ui.document = {}
+    p:save_book_note(session.book_source, session.answer)
+    t:eq(#edits, 2, "a different book receives no note")
   end)
 end)

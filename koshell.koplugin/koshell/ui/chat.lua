@@ -90,7 +90,7 @@ function Chat.card_for(event)
   elseif kind == "thinking" or kind == "reasoning" or kind == "reasoning_content" then
     return { kind = "thought", name = "its thoughts", body = event.text }
   elseif kind == "tool" then
-    return { kind = "tool", name = "step", body = event.text }
+    return { kind = "tool", name = "step", body = event.text, undo = type(event.meta) == "table" and event.meta.undo }
   elseif kind == "error" then
     return { kind = "error", name = "error", body = event.text }
   end
@@ -185,7 +185,7 @@ function Chat.cards(session, opts)
   local transcript = (session and session.transcript) or {}
   for index = #transcript, 1, -1 do
     local spec = Chat.card_for(transcript[index])
-    if spec and not (opts and opts.reading_only and (spec.kind == "tool" or spec.kind == "thought")) then
+    if spec and not (opts and opts.reading_only and ((spec.kind == "tool" and not spec.undo) or spec.kind == "thought")) then
       newest[#newest + 1] = spec
       if #newest >= Chat.CARD_LIMIT then break end
     end

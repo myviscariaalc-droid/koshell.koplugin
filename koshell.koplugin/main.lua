@@ -468,6 +468,10 @@ end
 --- settle, and take the cover sensor back off it, since the session is working
 --- again. The bridge jobs kept running on the machine; polling picks their output
 --- up from the recorded offsets.
+function KOShell:onNetworkConnected()
+  Sessions.sync_deletes(Settings.values())
+end
+
 function KOShell:onResume()
   local session = self.session
   if session and session.awaiting_wake then
@@ -525,26 +529,23 @@ function KOShell:run_task(text, context, options)
     self:show_ai_settings()
     return false
   end
-  if Settings.run_target(values) ~= "device" and Util.is_empty(values.bridge_url) then
-    App.notice(self, {
-      text = _("KOShell needs the address of the bridge (the machine it should work on): "
-        .. "open Bridge settings."),
-      icon = "notice-warning",
-    })
-    self:show_bridge_settings()
-    return false
-  end
 
   Dialogs.hide_status()
   local plugin = self
   local live = plugin:current_session()
   if live and not live.cancelled and not live.interrupted and not live:is_over() then
-    return live:follow_up(text) == true
+    local sent = live:follow_up(text) == true
+    if sent and options.book_source then
+      live.book_source = options.book_source
+      plugin:open_chat()
+    end
+    return sent
   end
   if live then plugin:reset_chat() end
   local generation = plugin._chat_generation or 0
   local session = plugin:_new_session(values)
   session:add_context(context)
+  session.book_source = options.book_source
   session.prompt = text
   plugin._chat_new_chat = false
   plugin.session = session
@@ -552,7 +553,7 @@ function KOShell:run_task(text, context, options)
   -- A visible chat always follows its own Send, including when automatic
   -- windows are disabled. Publish it before a Wi-Fi dialog or provider wait.
   local visible_chat = plugin._chat_page and plugin._chat_mode == "chat"
-  if not plugin._shell_closed and (visible_chat or values.open_live_window ~= false) then
+  if options.book_source or (not plugin._shell_closed and (visible_chat or values.open_live_window ~= false)) then
     plugin:open_chat()
   end
   session:start(text, { wait_for_network = true })
@@ -802,17 +803,25 @@ function KOShell:stop_session()
   App.notice(self, { text = _("KOShell stopped.") })
 end
 
---- Ask about what is selected in the book. The selection and a little context go
---- to the AI, which can then look things up on the machine as well.
-function KOShell:ask_about_selection(highlight)
+-- The highlight widget reuses its selection when the reader taps another passage.
+local function capture_passage(plugin, highlight)
   highlight:highlightFromHoldPos()
-  local selected = highlight.selected_text and highlight.selected_text.text
+  local selection = highlight.selected_text
+  if not selection or Util.is_empty(selection.text) then return end
+  local source = { document = plugin.ui.document, selection = util.tableDeepCopy(selection) }
+  highlight:onClose(true)
+  return source
+end
+
+function KOShell:ask_about_selection(highlight, question, source)
+  source = source or capture_passage(self, highlight)
+  local selected = source and source.selection.text
   if Util.is_empty(selected) then
     App.notice(self, { text = _("Select some text first.") })
     return
   end
+  if self.ui.document ~= source.document then return end
   local text = Util.trim(util.cleanupSelectedText(selected))
-  highlight:onClose(true)
 
   local context
   local title = self.ui.doc_settings and self.ui.doc_settings:readSetting("title")
@@ -833,8 +842,66 @@ function KOShell:ask_about_selection(highlight)
     context = table.concat(parts, " ")
   end
 
-  self:run_task(_("Explain what this is about, and look up anything on the machine that "
-    .. "helps.") .. "\n\nSelected text:\n" .. text, context)
+  self:run_task((question or _("Explain this passage.")) .. "\n\nSelected text:\n" .. text, context,
+    { book_source = source })
+end
+
+function KOShell:choose_selection_action(highlight)
+  local source = capture_passage(self, highlight)
+  if not source then return self:show_toast(_("Select some text first.")) end
+  self:open_chat()
+  local language = G_reader_settings and G_reader_settings:readSetting("language")
+  local function ask(question) self:ask_about_selection(highlight, question, source) end
+  self:show_items_menu(_("Ask about this passage"), {
+    { text = _("Explain"), callback = function() ask(_("Explain this passage.")) end },
+    { text = _("Explain without spoilers"), callback = function()
+        ask(_("Explain using only this passage. Leave out later events and plot predictions."))
+      end },
+    { text = _("Translate"), callback = function()
+        ask(language and T(_("Translate this passage into the language with code %1."), language)
+          or _("Translate this passage into my language."))
+      end },
+    { text = _("Ask a question…"), callback = function()
+        self:ask_text{ title = _("Question about this passage"), on_submit = function(text)
+          if not Util.is_empty(text) then ask(text) end
+        end }
+      end },
+  })
+end
+
+local function same_book_position(a, b)
+  if type(a) == "table" and type(b) == "table" then
+    return a.page == b.page and a.x == b.x and a.y == b.y
+  end
+  return a ~= nil and a == b
+end
+
+function KOShell:save_book_note(source, answer)
+  if not self.ui or source.document ~= self.ui.document or Util.is_empty(answer) then
+    return self:show_toast(_("Open the original book to save this note."))
+  end
+  local highlight, selection = self.ui.highlight, source.selection
+  local annotation = self.ui.annotation
+  if not annotation or not highlight or not highlight.editNote or not selection.pos0 or not selection.pos1 then
+    return self:show_toast(_("This selection has no editable book location."))
+  end
+  local index, fresh
+  for i, item in ipairs(annotation.annotations or {}) do
+    if same_book_position(item.pos0, selection.pos0) and same_book_position(item.pos1, selection.pos1) then
+      index = i
+      break
+    end
+  end
+  if not index then
+    local previous = highlight.selected_text
+    highlight.selected_text = selection
+    local ok, created = pcall(highlight.saveHighlight, highlight, false)
+    highlight.selected_text = previous
+    if not ok or not created then return self:show_toast(_("Could not attach a note to this passage.")) end
+    index, fresh = created, true
+  end
+  App.close(self)
+  highlight:editNote(index, fresh or false, answer)
 end
 
 function KOShell:addToHighlightDialog()
@@ -842,7 +909,7 @@ function KOShell:addToHighlightDialog()
   self.ui.highlight:addToHighlightDialog("15_koshell_ask", function(highlight)
     return {
       text = _("Ask KOShell about this"),
-      callback = function() plugin:ask_about_selection(highlight) end,
+      callback = function() plugin:choose_selection_action(highlight) end,
     }
   end)
 end
@@ -1176,8 +1243,9 @@ function KOShell:open_saved_chat(record)
         end },
         { text = _("Delete"), callback = function()
           Dialogs.confirm(_("Delete this saved session?"), function()
-            Sessions.delete(record.id, values)
-            App.notice(self, { text = _("Deleted.") })
+            if self.session and self.session.saved_id == record.id then self:reset_chat() end
+            local removed, message = Sessions.delete(record.id, values)
+            App.notice(self, { text = message or (removed and _("Deleted.") or _("Could not delete chat.")) })
           end)
         end },
       },
@@ -1255,17 +1323,20 @@ function KOShell:show_sessions(term, page_number)
   -- The machine holds the records when it can be reached; the local ones are
   -- always merged in, so a record written during an outage is never invisible
   -- and nothing is listed twice.
-  local local_records = Sessions.list()
   if not Sessions.remote_enabled(values) then
-    return menu_of(local_records)
+    return menu_of(Sessions.list())
   end
   Dialogs.status(nil, _("KOShell: asking the machine for saved sessions..."))
+  local pending = Util.shallow_copy(Sessions.pending_deletes(values))
+  Sessions.sync_deletes(values)
   Client.sessions_list(values, function(ok, data, err)
     Dialogs.hide_status()
     local records = {}
+    local newly_pending = Sessions.pending_deletes(values)
     if ok and type(data) == "table" and type(data.sessions) == "table" then
       for _, entry in ipairs(data.sessions) do
-        if type(entry) == "table" and entry.id then
+        if type(entry) == "table" and entry.id and not pending[entry.id]
+            and not newly_pending[entry.id] then
           records[#records + 1] = {
             id = tostring(entry.id),
             title = tostring(entry.title or entry.id),
@@ -1282,7 +1353,7 @@ function KOShell:show_sessions(term, page_number)
     end
     local seen = {}
     for index, record in ipairs(records) do seen[record.id] = index end
-    for _, record in ipairs(local_records) do
+    for _, record in ipairs(Sessions.list()) do
       if not seen[record.id] then
         records[#records + 1] = record
         seen[record.id] = #records
@@ -1301,8 +1372,7 @@ function KOShell:show_tools()
   local values = Settings.values()
   -- The bridge's policy is part of the answer now: web_search is offered only if
   -- that machine has a backend it can search with.
-  Dialogs.status(nil, _("KOShell: asking the bridge what it allows..."))
-  Client.policy(values, function(ok, policy, err)
+  local function show(ok, policy, err)
     Dialogs.hide_status()
     local bridge_search = (ok and type(policy) == "table") and policy.search or nil
     local offered = Tools.for_api(values, bridge_search)
@@ -1336,13 +1406,63 @@ function KOShell:show_tools()
         { text = _("Remote machine"), callback = function() plugin:show_remote_status() end },
       },
     }
-  end)
+  end
+  if Settings.run_target(values) == "chat" then return show(true, {}) end
+  Dialogs.status(nil, _("KOShell: asking the bridge what it allows..."))
+  Client.policy(values, show)
 end
 
 --- ----------------------------------------------------------------- terminal
 
 --- The reader's own command line on the machine. No AI involved: what is typed
 --- is what runs, through the same bridge and its rules.
+function KOShell:review_undo(undo)
+  if type(undo) ~= "table" or type(undo.id) ~= "string" then return end
+  local owner, session, generation = self._chat_page, self._chat_session, self._chat_generation
+  local function allowed()
+    local values = Settings.values()
+    local target = Settings.run_target(values)
+    if not values.allow_writes or (target ~= "bridge" and target ~= "both")
+        or Client.base_url(values) ~= undo.bridge then
+      self:show_toast(_("Select the original computer and enable file changes to undo this edit."))
+      return nil
+    end
+    return values
+  end
+  local values = allowed()
+  if not values then return end
+  Client.request(values, { method = "POST", path = "/files/undo-edit", payload = { undo_id = undo.id } },
+    function(ok, preview, err)
+      if self._shell_closed or self._chat_page ~= owner or self._chat_generation ~= generation then return end
+      if not ok or type(preview) ~= "table" or type(preview.revision) ~= "string" then
+        return self:show_toast(err or _("The bridge could not preview this undo."))
+      end
+      local submitted = false
+      Viewer.show{ plugin = self, title = _("Review undo"), monospace = true,
+        text = tostring(preview.path) .. "\n\n" .. tostring(preview.diff),
+        buttons = { { text = _("Restore this version"), callback = function()
+          if submitted then return end
+          local current = allowed()
+          if not current then return end
+          submitted = true
+          Client.request(current, { method = "POST", path = "/files/undo-edit",
+            payload = { undo_id = undo.id, expected_revision = preview.revision } }, function(done, _, why)
+              if not done then return self:show_toast(why) end
+              if session and self.session == session and self._chat_generation == generation then
+                for _, entry in ipairs(session.transcript) do
+                  if entry.meta and entry.meta.undo == undo then entry.meta.undo = nil end
+                end
+                session:note("note", T(_("Undid the edit to %1."), preview.path))
+                if session.saved_id and Settings.values().save_sessions then Sessions.save(session) end
+                App.refresh(self, session)
+              end
+              self:show_toast(_("Edit undone."))
+            end)
+        end } },
+      }
+    end)
+end
+
 function KOShell:open_terminal()
   Terminal.new(self, {}):start()
 end
@@ -2902,6 +3022,7 @@ end
 function KOShell:run_target_items()
   local plugin = self
   local choices = {
+    { id = "chat", text = _("Chat & web"), help = _("Chat and reader-side web search.") },
     {
       id = "device",
       text = _("This e-reader (KOReader device)"),

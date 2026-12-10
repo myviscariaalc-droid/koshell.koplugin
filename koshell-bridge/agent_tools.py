@@ -15,6 +15,7 @@ for commands.
 from __future__ import annotations
 
 import fnmatch
+import hashlib
 import html
 import ipaddress
 import json
@@ -24,14 +25,17 @@ import shutil
 import socket
 import stat
 import threading
+import tempfile
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 import zlib
+from pathlib import Path
 from html.parser import HTMLParser
 
-VERSION = "1.0.0"
+VERSION = "1.11.0"
 
 MAX_READ_BYTES = 512 * 1024
 MAX_LIST_ENTRIES = 500
@@ -498,7 +502,30 @@ def write_file(cfg: dict, path, content, mode: str = "overwrite", checkpoint=Non
 
 
 
-def edit_file(cfg: dict, path, find, replace, replace_all: bool = False, checkpoint=None) -> dict:
+def file_revision(path, content):
+    return hashlib.sha256(os.fsencode(path) + b"\x00" + content).hexdigest()
+
+
+def replace_text_file(target, payload, expected):
+    # Recheck after staging. A full disk must leave the original file intact.
+    output = tempfile.NamedTemporaryFile(dir=os.path.dirname(target), delete=False)
+    try:
+        with output:
+            output.write(payload)
+            os.fchmod(output.fileno(), stat.S_IMODE(os.stat(target).st_mode))
+        with open(target, "rb") as current:
+            digest = hashlib.sha256(os.fsencode(target) + b"\x00")
+            for chunk in iter(lambda: current.read(256 * 1024), b""):
+                digest.update(chunk)
+            if digest.hexdigest() != expected:
+                raise ToolError("the file changed during review; preview it again")
+        os.replace(output.name, target)
+    finally:
+        Path(output.name).unlink(missing_ok=True)
+
+
+def edit_file(cfg: dict, path, find, replace, replace_all: bool = False, checkpoint=None,
+              preview=False, expected_revision=None) -> dict:
     """Replace an exact string in a file.
 
     The find text must appear exactly once unless replace_all is set, so an
@@ -513,10 +540,18 @@ def edit_file(cfg: dict, path, find, replace, replace_all: bool = False, checkpo
     if not os.path.isfile(target):
         raise ToolError("there is no file at " + target)
     with open(target, "rb") as handle:
-        raw = handle.read()
+        raw = handle.read(MAX_WRITE_BYTES + 1)
+    if len(raw) > MAX_WRITE_BYTES:
+        raise ToolError("that file is too large to edit")
     if looks_binary(raw):
         raise ToolError("that file looks binary; edit_file only changes text files")
-    text = raw.decode("utf-8", errors="replace")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ToolError("edit_file needs UTF-8 text")
+    revision = file_revision(target, raw)
+    if expected_revision is not None and revision != expected_revision:
+        raise ToolError("the file changed during review; preview it again")
 
     occurrences = text.count(find)
     if occurrences == 0:
@@ -532,9 +567,11 @@ def edit_file(cfg: dict, path, find, replace, replace_all: bool = False, checkpo
     if len(payload) > MAX_WRITE_BYTES:
         raise ToolError("the edited file would be larger than this bridge will write")
 
+    changes = diff_for(relative(target, cfg), text, updated)
+    if preview:
+        return dict(changes, revision=revision, path=relative(target, cfg))
     checkpoint_note = _record(checkpoint, target, "edit_file")
-    with open(target, "wb") as handle:
-        handle.write(payload)
+    replace_text_file(target, payload, revision)
     result = {
         "path": relative(target, cfg),
         "absolute_path": target,
@@ -543,7 +580,7 @@ def edit_file(cfg: dict, path, find, replace, replace_all: bool = False, checkpo
         "size_before": len(raw),
         "size_after": len(payload),
     }
-    result.update(diff_for(relative(target, cfg), text, updated))
+    result.update(changes)
     if checkpoint_note:
         result["checkpoint"] = checkpoint_note
     return result
@@ -1267,9 +1304,7 @@ class Checkpoints:
         self.index_path = os.path.join(self.directory, "index.jsonl")
         self.max_entries = max(10, int(max_entries))
         self.max_file_bytes = max(1024, int(max_file_bytes))
-        self._lock = threading.Lock()
-        if self.directory:
-            os.makedirs(self.directory, exist_ok=True)
+        self._lock = threading.RLock()
 
     @property
     def enabled(self) -> bool:
@@ -1318,9 +1353,10 @@ class Checkpoints:
         if not self.enabled:
             return {"recorded": False, "note": "checkpoints are switched off on this bridge"}
         with self._lock:
+            os.makedirs(self.directory, mode=0o700, exist_ok=True)
             entries = self._read_index()
             sequence = (entries[-1]["seq"] + 1) if entries else 1
-            entry_id = str(sequence).zfill(6)
+            entry_id = uuid.uuid4().hex
             existed = os.path.isfile(path)
             size = os.path.getsize(path) if existed else 0
             content_file = ""
@@ -1363,6 +1399,47 @@ class Checkpoints:
             if note:
                 outcome["note"] = note
             return outcome
+
+    def edit(self, cfg, **args):
+        with self._lock:
+            def checkpoint(path, tool):
+                return self.record(path, "", tool)
+
+            result = edit_file(cfg, checkpoint=checkpoint, **args)
+            saved = result.get("checkpoint", {})
+            if saved.get("recorded") and not saved.get("note"):
+                result["undo_id"] = saved["id"]
+            return result
+
+    def undo_edit(self, cfg, undo_id, expected_revision=None):
+        if not isinstance(undo_id, str) or not re.fullmatch(r"[0-9a-f]{32}", undo_id):
+            raise ToolError("invalid edit reference")
+        with self._lock:
+            entries = self._read_index()
+            entry = next((item for item in entries if item["id"] == undo_id), None)
+            if not entry or entry["tool"] != "edit_file" or not entry["restorable"]:
+                raise ToolError("this edit is no longer available to undo")
+            target = resolve_path(entry["path"], cfg, for_write=True)
+            if target != entry["path"] or not os.path.isfile(target):
+                raise ToolError("the edited file has moved or is no longer available")
+            with open(target, "rb") as handle:
+                current = handle.read(self.max_file_bytes + 1)
+            if len(current) > self.max_file_bytes:
+                raise ToolError("the file is now too large to review")
+            original = Path(self.directory, undo_id + ".bin").read_bytes()
+            revision = file_revision(target, current)
+            if expected_revision is None:
+                try:
+                    changes = diff_for(relative(target, cfg), current.decode(), original.decode())
+                except UnicodeDecodeError:
+                    raise ToolError("the file is no longer UTF-8 text")
+                return dict(changes, revision=revision, path=relative(target, cfg))
+            if expected_revision != revision:
+                raise ToolError("the file changed again; review undo again")
+            replace_text_file(target, original, revision)
+            self._write_index([item for item in entries if item is not entry])
+            Path(self.directory, undo_id + ".bin").unlink(missing_ok=True)
+            return {"restored": True, "path": relative(target, cfg)}
 
     def list_entries(self, session=None, limit: int = 50) -> list:
         entries = self._read_index()
@@ -1467,18 +1544,27 @@ def unified_diff(before: str, after: str, path: str, context: int = 3,
     promise.
     """
     import difflib
-    lines = list(difflib.unified_diff(
-        before.splitlines(), after.splitlines(),
-        fromfile="a/" + path, tofile="b/" + path, n=context, lineterm=""))
-    truncated = len(lines) > max_lines
-    if truncated:
-        lines = lines[:max_lines]
-        lines.append("... the diff was cut at " + str(max_lines) + " lines ...")
-    return "\n".join(lines), truncated
+    diff = difflib.unified_diff(before.splitlines(keepends=True), after.splitlines(keepends=True),
+                                fromfile="a/" + path, tofile="b/" + path, n=context)
+    lines = []
+    for line in diff:
+        if len(lines) >= max_lines:
+            lines.append("... the diff was cut at " + str(max_lines) + " lines ...")
+            return "\n".join(lines), True
+        if line.endswith("\r\n"):
+            lines.append(line[:-2] + r"\r")
+        elif line.endswith("\n"):
+            lines.append(line[:-1])
+        else:
+            lines.append(line + "\n\\ No newline at end of file")
+    return "\n".join(lines), False
 
 
 def diff_for(path: str, before: str, after: str, limit: int = 300) -> dict:
     if before == after:
         return {"diff": "", "diff_truncated": False}
     text, truncated = unified_diff(before, after, path, max_lines=limit)
+    if len(text) > 16000:
+        text = text[:16000] + "\n… [preview truncated]"
+        truncated = True
     return {"diff": text, "diff_truncated": truncated}
