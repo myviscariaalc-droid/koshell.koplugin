@@ -255,6 +255,10 @@ function Policy.evaluate(call, values, remembered)
     return decision
   end
 
+  if Settings.run_target(values) == "chat" and not Tools.chat_tool(call.name) then
+    decision.allowed, decision.reason = false, "Chat & web is selected. File and shell tools are off."
+    return decision
+  end
   local validation_error = Tools.validate_call(call)
   if validation_error then
     decision.allowed = false

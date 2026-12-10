@@ -9,6 +9,7 @@ koshell/agent/tools.lua
 koshell/api/codex.lua
 koshell/api/connection.lua
 koshell/api/http.lua
+koshell/api/tls.lua
 koshell/api/image_response.lua
 koshell/api/images.lua
 koshell/api/llm.lua

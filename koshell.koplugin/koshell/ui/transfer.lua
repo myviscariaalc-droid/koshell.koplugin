@@ -430,7 +430,7 @@ function Transfer:download(source_path, dest, name, expected, zipped, on_done)
     start_download = self.http.downloadAsync(part, {
       url = url,
       headers = self.client.headers(self.values),
-      insecure = true,
+      cafile = self.values.bridge_ca_file,
       timeout = 180,
     }, finish)
   end

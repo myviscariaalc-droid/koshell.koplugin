@@ -935,9 +935,10 @@ end
 
 
 Settings.defaults = {
-  -- Where the commands run: the KOShell bridge on your server.
+  -- Legacy configuration with a paired bridge but no explicit address used this host.
   bridge_url = "http://raspberrypi.local:8788",
   bridge_token = "",
+  bridge_ca_file = "",
   -- The AI that decides what to do.
   provider = "openai",
   base_url = "",
@@ -1097,7 +1098,8 @@ Settings.defaults = {
 --- values mean the bridge, the historical behaviour.
 function Settings.run_target(values)
   local mode = tostring((values or {}).run_target or "bridge")
-  if mode ~= "device" and mode ~= "bridge" and mode ~= "both" then mode = "bridge" end
+  if mode == "bridge" and values and values.bridge_url == "" then return "chat" end
+  if mode ~= "chat" and mode ~= "device" and mode ~= "bridge" and mode ~= "both" then mode = "bridge" end
   return mode
 end
 
@@ -1106,7 +1108,7 @@ end
 --- lets the model pick per call, with the bridge as the default.
 function Settings.resolve_run_target(values, requested)
   local mode = Settings.run_target(values)
-  if mode == "device" or mode == "bridge" then return mode end
+  if mode ~= "both" then return mode end
   return tostring(requested or "") == "device" and "device" or "bridge"
 end
 
@@ -1180,6 +1182,13 @@ function Settings.values()
   local store = Settings.open()
   local saved = store:readSetting("values") or {}
   local values = Util.merge(Settings.defaults, file_config or {}, saved)
+  local config = file_config or {}
+  if saved.bridge_url == nil and config.bridge_url == nil and Util.is_empty(values.bridge_token) then
+    values.bridge_url = ""
+  end
+  if saved.run_target == nil and config.run_target == nil and Util.is_empty(values.bridge_url) then
+    values.run_target = "chat"
+  end
   -- Old preferences cannot restore removed decoration.
   values.show_status_dot = false
   if values.icon_style ~= "plain" then values.icon_style = "symbols" end

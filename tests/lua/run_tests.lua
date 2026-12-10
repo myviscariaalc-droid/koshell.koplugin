@@ -512,8 +512,12 @@ Runner.test("a non-http URL is refused before anything is sent", function(t)
   t:contains(err2, "no URL")
 end)
 
-Runner.test("this build says HTTPS is unavailable instead of pretending", function(t)
-  local ok, _, err = Http.request({ url = "https://example.com/x" })
+Runner.test("a build without LuaSec reports missing HTTPS support", function(t)
+  local loaded, preload = package.loaded.ssl, package.preload.ssl
+  package.loaded.ssl = nil
+  package.preload.ssl = function() error("test build has no LuaSec") end
+  local ok, _, err = Http.request({ url = "https://localhost/" })
+  package.loaded.ssl, package.preload.ssl = loaded, preload
   t:eq(ok, false)
   t:contains(err, "HTTPS")
 end)
@@ -1641,7 +1645,8 @@ Runner.test("defaults are used when nothing is set", function(t)
   t:eq(current.provider, "openai")
   t:eq(current.confirm_commands, true)
   t:eq(current.allow_remove, false)
-  t:eq(current.bridge_url:match("^http"), "http")
+  t:eq(current.bridge_url, "")
+  t:eq(Settings.run_target(current), "chat")
   t:eq(current.no_context_compaction, true,
     "this reader's standing choice: the whole conversation is kept")
 end)

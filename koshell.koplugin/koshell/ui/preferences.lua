@@ -21,7 +21,7 @@ Preferences.categories = {
 local category_keys = {
   ai = { "model", "api_key", "base_url", "cloudflare_account_id", "backup_model", "backup_base_url",
     "temperature", "reasoning_effort", "preflight_connection", "parallel_tool_calls" },
-  connections = { "bridge_url", "bridge_token", "work_dir", "device_work_dir", "transfer_dir" },
+  connections = { "bridge_url", "bridge_token", "bridge_ca_file", "work_dir", "device_work_dir", "transfer_dir" },
   permissions = { "confirm_commands", "confirm_writes", "confirm_reads", "allow_writes", "allow_remove",
     "allow_sudo", "allow_network_commands", "allow_web", "allow_device_commands", "long_auto_reads", "long_auto_writes" },
   behavior = { "no_context_compaction", "plan_mode", "long_run", "keep_awake_while_running", "hold_cover_while_running",
@@ -92,6 +92,7 @@ function Preferences.show(plugin, ui, App, category)
       end, Settings.describe_backup(values))
     elseif category == "permissions" then
       local choices = {
+        { id = "chat", label = _("Chat & web"), help = _("Answer questions and search the web without shell or file access.") },
         { id = "device", label = _("This reader") },
         { id = "bridge", label = _("Computer") },
         { id = "both", label = _("Both") },

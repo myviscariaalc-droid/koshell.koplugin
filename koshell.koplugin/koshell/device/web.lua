@@ -89,7 +89,6 @@ end
 local function request(opts, on_done, schedule)
   opts.timeout = 30
   opts.max_body_bytes = Web.MAX_BYTES
-  opts.insecure = true -- Match KOReader's HTTPS settings on readers without a CA store.
   return Http.requestAsync(opts, function(ok, response, err)
     if not ok then return on_done(false, nil, err) end
     local status = tonumber(response and response.status) or 0

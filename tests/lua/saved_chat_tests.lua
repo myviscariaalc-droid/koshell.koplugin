@@ -302,3 +302,40 @@ R.test("remote-only chats use the existing bounded bridge reader", function(t)
     if not ok then error(err) end
   end)
 end)
+
+R.test("independent reader IDs and persistent deletes scoped to the original computer", function(t)
+  isolated(function()
+    local first, second = chat("one"), chat("two")
+    first.saved_id, second.saved_id = nil, nil
+    local id1, id2 = Sessions.save(first), Sessions.save(second)
+    t:check(id1 ~= id2 and id1:match("^%d+%-%d+%-%x+$"))
+    t:eq(#id1:match("%-(%x+)$"), 32)
+    t:eq(Sessions.save(first), id1)
+
+    local client = require("koshell.bridge.client")
+    local original = client.sessions_delete
+    local values = Util.merge(v, { run_target = "bridge", bridge_url = "http://computer-a", save_sessions_remote = true })
+    local other = Util.merge(values, { bridge_url = "http://computer-b" })
+    local ok, err = pcall(function()
+      local attempts, online = 0, false
+      client.sessions_delete = function(config, id, done)
+        attempts = attempts + 1
+        t:eq(id, id1)
+        t:eq(config.bridge_url, values.bridge_url)
+        done(online)
+      end
+      local removed, message = Sessions.delete(id1, values)
+      t:check(removed and message)
+      t:eq(Sessions.load(id1), nil)
+      t:eq(Sessions.pending_deletes(values)[id1], true)
+      Sessions.sync_deletes(other)
+      t:eq(attempts, 1)
+      online = true
+      Sessions.sync_deletes(values)
+      t:eq(attempts, 2)
+      t:eq(Sessions.pending_deletes(values)[id1], nil)
+    end)
+    client.sessions_delete = original
+    assert(ok, err)
+  end)
+end)

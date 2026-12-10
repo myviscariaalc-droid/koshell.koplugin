@@ -391,7 +391,7 @@ Runner.test("composer mode, destination and model selections retain the draft", 
     H.reset()
     Settings.set("plan_mode", false)
     Settings.set("long_run", false)
-    Settings.set("run_target", "bridge")
+    Settings.set("run_target", "chat")
     Settings.set("model", "initial-test-model")
     local p, s = plugin(), session()
     p.session = s
@@ -409,7 +409,7 @@ Runner.test("composer mode, destination and model selections retain the draft", 
     H.paint()
     t:eq(Settings.values().plan_mode, true)
     t:eq(p._chat_composer:text(), "Keep my draft while choosing")
-    H.tap(H.button(p._chat_page, "Computer"))
+    H.tap(H.button(p._chat_page, "Chat & web"))
     H.stubs.drain(nil, { horizon = 0 })
     H.paint()
     H.tap(H.button(p._chat_page, "This reader"))

@@ -153,6 +153,9 @@ end
 --- `values` are the reader's settings (the switches), `health` and `policy` are
 --- the bridge's answers (nil when it cannot be reached).
 function Prompt.system(values, health, policy, session_note, work_log)
+  if Settings.run_target(values) == "chat" then
+    return table.concat({ "You are KOShell, a reading assistant in KOReader. Answer in the reader's language. You may use available web tools. Shell and file access are off.", session_note or "", work_log or "" }, "\n\n")
+  end
   local device_only = Settings.run_target(values) == "device"
   local machine = device_only and ("Selected machine: this e-reader itself. Commands and file changes run HERE, never on the computer behind the bridge.\n"
     .. "Use run_shell for reading, listing, searching and changing local files. Bridge file tools are unavailable. When enabled, web search and page reading use this reader's internet connection.\n"

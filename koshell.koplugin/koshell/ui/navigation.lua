@@ -71,7 +71,7 @@ function Navigation.items(plugin)
       enabled_func = function()
         return plugin.ui.highlight ~= nil and plugin.ui.document ~= nil
       end,
-      callback = function() plugin:ask_about_selection(plugin.ui.highlight) end,
+      callback = function() plugin:choose_selection_action(plugin.ui.highlight) end,
     },
     {
       text = Icons.line("command", _("Terminal: type your own commands")),
@@ -369,7 +369,7 @@ function Navigation.show(plugin, ui, section)
     rows = {
       Navigation.row(content_ui, {
         label = _("Commands run on"),
-        value = target == "device" and _("This reader") or target == "bridge" and _("Computer") or _("Both"),
+        value = target == "chat" and _("Chat & web") or target == "device" and _("This reader") or target == "bridge" and _("Computer") or _("Both"),
         action = dispatch(function() App.show_destination(plugin) end),
       }),
       action(_("Browse & transfer files"), _("Bring books and documents from your computer to this reader."), "open_transfer"),
@@ -382,7 +382,7 @@ function Navigation.show(plugin, ui, section)
     if plugin.ui and plugin.ui.document and plugin.ui.highlight then
       rows[#rows + 1] = Navigation.row(content_ui, { label = _("Ask about selected text"),
         help = _("Use the current book selection as context."),
-        action = dispatch(function() plugin:ask_about_selection(plugin.ui.highlight) end) })
+        action = dispatch(function() plugin:choose_selection_action(plugin.ui.highlight) end) })
     end
   elseif section == "help" then
     title = _("Help & diagnostics")

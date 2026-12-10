@@ -141,6 +141,7 @@ endpoints use JSON.
 | GET | `/project/zip` | Download a file or folder as a ZIP by `path` |
 | POST | `/config/search`, `/config/workspace` | Set the search backend or workspace |
 | GET | `/sessions/list`, `/sessions/read` | List or read saved chats |
+| POST | `/files/preview-edit`, `/files/edit`, `/files/undo-edit` | Preview an exact-text edit, apply its reviewed revision, or preview and confirm undo. |
 | POST | `/sessions/save`, `/sessions/rename`, `/sessions/delete` | Manage saved chats |
 
 ## Tests

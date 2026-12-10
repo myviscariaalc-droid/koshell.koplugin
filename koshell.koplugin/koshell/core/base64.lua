@@ -5,6 +5,7 @@ local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789
 local values = {}
 for i = 1, #alphabet do values[alphabet:byte(i)] = i - 1 end
 function Codec.encode(raw)
+  if raw == "" then return "" end
   if has_mime and mime.b64 then return (mime.b64(raw)) end
   local out, chunk = {}, {}
   for i = 1, #raw, 3 do

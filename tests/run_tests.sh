@@ -6,7 +6,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "${here}/.." && pwd)"
 bridge_dir="${root}/koshell-bridge"
 
-for tool in python3 luajit curl timeout; do
+for tool in python3 luajit openssl curl timeout; do
     if ! command -v "${tool}" >/dev/null 2>&1; then
         printf 'Required test tool missing: %s\n' "${tool}" >&2
         exit 2
@@ -23,6 +23,7 @@ done < <(find "${KOSHELL_PLUGIN_DIR}" "${here}/lua" -name '*.lua' -print0)
 printf '\n=== Bridge and installer tests ===\n'
 (cd "${bridge_dir}" && timeout 300 python3 -m unittest discover -s tests)
 timeout 120 python3 "${here}/test_plugin_installer.py"
+timeout 60 python3 "${here}/test_tls.py"
 
 scratch="$(mktemp -d /tmp/koshell-test.XXXXXX)"
 bridge_pid=""

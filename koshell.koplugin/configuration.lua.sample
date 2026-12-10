@@ -28,6 +28,7 @@ return {
   -- ============================================================
   -- Where the commands run: the KOShell bridge. setup_pi.sh prints this URL and
   -- the token. Use the address your reader can reach.
+  -- bridge_ca_file = "/path/on/reader/private-ca.pem",
   -- bridge_url = "http://raspberrypi.local:8788",
   -- bridge_token = "",               -- the token the bridge was started with
 

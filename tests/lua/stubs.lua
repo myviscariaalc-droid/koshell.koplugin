@@ -361,12 +361,13 @@ local lfs = {}
 --- it still holds the current version.
 function lfs.attributes(path, what)
   -- Numbers first, the kind last: `%F` says "regular file", with a space in it.
-  local pipe = io.popen("stat -c '%Y %s %F' " .. shell_quote(path) .. " 2>/dev/null")
+  local stat = jit.os == "OSX" and "stat -f '%m %z %HT' " or "stat -c '%Y %s %F' "
+  local pipe = io.popen(stat .. shell_quote(path) .. " 2>/dev/null")
   local line = pipe:read("*l") or ""
   pipe:close()
   local modification, size, kind = line:match("^(%d+)%s+(%d+)%s+(.+)$")
   if not modification then return nil end
-  local mode = (kind == "directory") and "directory" or "file"
+  local mode = (kind:lower() == "directory") and "directory" or "file"
   if what == "mode" then return mode end
   return { mode = mode, modification = tonumber(modification), size = tonumber(size) }
 end
@@ -590,7 +591,14 @@ package.preload["logger"] = function()
 end
 
 package.preload["util"] = function()
+  local function copy(value)
+    if type(value) ~= "table" then return value end
+    local result = {}
+    for key, child in pairs(value) do result[key] = copy(child) end
+    return result
+  end
   return {
+    tableDeepCopy = copy,
     cleanupSelectedText = function(text) return (tostring(text):gsub("%s+", " ")) end,
     getFriendlySize = function(bytes) return tostring(bytes) .. " B" end,
   }
