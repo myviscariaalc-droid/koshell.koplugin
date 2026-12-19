@@ -46,20 +46,26 @@ Settings.providers = {
   {
     id = "clinepass", label = "ClinePass (subscription via API key)", key = "clinepass",
     base_url = "https://api.cline.bot/api/v1/chat/completions",
-    model = "cline-pass/qwen3.7-max",
+    model = "cline-pass/glm-5.3",
     models = {
-      -- Ids from docs.cline.bot (ClinePass page, Oct 2026). Full slug required.
-      { id = "cline-pass/qwen3.7-max", label = "Qwen 3.7 Max — strongest" },
-      { id = "cline-pass/qwen3.8-max", label = "Qwen 3.8 Max" },
-      { id = "cline-pass/qwen3.7-plus", label = "Qwen 3.7 Plus — cheaper" },
-      { id = "cline-pass/glm-5.3", label = "GLM 5.3" },
+      -- Ids from docs.cline.bot (ClinePass page, checked Dec 2026; the
+      -- full list is 15 models). Full slug required. No GLM 5.4 or Qwen4
+      -- on ClinePass yet.
+      { id = "cline-pass/glm-5.3", label = "GLM 5.3 — balanced, the default" },
       { id = "cline-pass/glm-5.3-flash", label = "GLM 5.3 Flash — cheaper" },
+      { id = "cline-pass/kimi-k3.1-pro", label = "Kimi K3.1 Pro — newest Kimi" },
       { id = "cline-pass/kimi-k3", label = "Kimi K3" },
-      { id = "cline-pass/deepseek-v4-pro", label = "DeepSeek V4 Pro" },
+      { id = "cline-pass/qwen3.8-max", label = "Qwen 3.8 Max — strongest Qwen here" },
+      { id = "cline-pass/qwen3.7-max", label = "Qwen 3.7 Max" },
+      { id = "cline-pass/qwen3.7-plus", label = "Qwen 3.7 Plus — cheaper" },
       { id = "cline-pass/deepseek-v4.1-flash", label = "DeepSeek V4.1 Flash — cheaper" },
-      { id = "cline-pass/mimo-v2.5-pro", label = "MiMo V2.5 Pro" },
-      { id = "cline-pass/mimo-v2.5", label = "MiMo V2.5 — cheaper" },
+      { id = "cline-pass/deepseek-v4.1-flash-1017", label = "DeepSeek V4.1 Flash 1017" },
+      { id = "cline-pass/deepseek-v4-pro", label = "DeepSeek V4 Pro" },
+      { id = "cline-pass/minimax-m3.1-flash", label = "MiniMax M3.1 Flash" },
       { id = "cline-pass/minimax-m3", label = "MiniMax M3" },
+      { id = "cline-pass/mimo-v2.6-pro", label = "MiMo V2.6 Pro" },
+      { id = "cline-pass/mimo-v2.6-flash", label = "MiMo V2.6 Flash — cheaper" },
+      { id = "cline-pass/muse-spark-1.3-contributor", label = "Muse Spark 1.3 Contributor" },
     },
     note = "ClinePass is a $9.99/mo subscription with 2-5x usage on open coding "
       .. "models. Sign up at app.cline.bot, then Settings > API Keys > Create API "
@@ -68,12 +74,15 @@ Settings.providers = {
   {
     id = "codex", label = "ChatGPT Plus/Pro (sign in with ChatGPT)", key = "codex",
     base_url = "https://chatgpt.com/backend-api/codex/responses",
-    model = "gpt-6.1-terra",
+    model = "gpt-6.2-sol",
     models = {
-      -- The ChatGPT-plan backend follows the plan's generations (checked Oct
+      -- The ChatGPT-plan backend follows the plan's generations (checked Dec
       -- 2026); "Fetch the current list" asks it for what your plan offers.
-      { id = "gpt-6.1-terra", label = "GPT-6.1 Terra — newest, strong reasoning" },
+      { id = "gpt-6.3-astra", label = "GPT-6.3 Astra — newest flagship" },
+      { id = "gpt-6.2-sol", label = "GPT-6.2 Sol — everyday work, the default" },
+      { id = "gpt-6.1-terra", label = "GPT-6.1 Terra — fast, visual reasoning" },
       { id = "gpt-6.1-terra-pro", label = "GPT-6.1 Terra Pro — deepest reasoning" },
+      { id = "gpt-6-luna", label = "GPT-6 Luna — cheapest, high volume" },
       { id = "gpt-6-astra", label = "GPT-6 Astra — previous flagship" },
       { id = "gpt-5.4", label = "GPT-5.4 — older" },
       { id = "gpt-5.2-codex", label = "GPT-5.2 Codex — older agentic coding" },
@@ -90,17 +99,21 @@ Settings.providers = {
   {
     id = "openai", label = "OpenAI", key = "openai",
     base_url = "https://api.openai.com/v1/responses",
-    model = "gpt-6.1-terra",
+    model = "gpt-6.2-sol",
     responses_api = true,
     models = {
-      -- The current generation, refreshed against OpenRouter's live catalogue
-      -- (which tracks OpenAI's own ids) in Oct 2026: Terra is the newest
-      -- family, Sol and Astra the generations before it.
-      { id = "gpt-6.1-terra", label = "GPT-6.1 Terra — newest, balanced (recommended)" },
+      -- The current generation, refreshed against OpenAI's model pages and
+      -- OpenRouter's live catalogue (which tracks OpenAI's own ids) in Dec
+      -- 2026: each tier moves on its own schedule, so the lineup mixes
+      -- GPT-6.3 Astra, GPT-6.2 Sol, GPT-6.1 Terra and GPT-6 Luna.
+      { id = "gpt-6.3-astra", label = "GPT-6.3 Astra — newest flagship" },
+      { id = "gpt-6.2-sol", label = "GPT-6.2 Sol — balanced, everyday (recommended)" },
+      { id = "gpt-6.1-terra", label = "GPT-6.1 Terra — fast, visual reasoning, cheaper" },
       { id = "gpt-6.1-terra-pro", label = "GPT-6.1 Terra Pro — deepest reasoning" },
+      { id = "gpt-6.2-astra", label = "GPT-6.2 Astra — previous flagship" },
       { id = "gpt-6.1-sol", label = "GPT-6.1 Sol — previous balanced" },
       { id = "gpt-6.1-sol-pro", label = "GPT-6.1 Sol Pro" },
-      { id = "gpt-6-astra", label = "GPT-6 Astra — previous flagship" },
+      { id = "gpt-6-astra", label = "GPT-6 Astra — older flagship" },
       { id = "gpt-6-luna", label = "GPT-6 Luna — cheapest, high volume" },
       { id = "gpt-6-luna-pro", label = "GPT-6 Luna Pro" },
       { id = "gpt-5.4", label = "GPT-5.4 — older, strong reasoning" },
@@ -108,14 +121,15 @@ Settings.providers = {
     },
     note = "The shortlist tracks the current generation; \"Fetch the current "
       .. "list\" above asks OpenAI itself for everything your key can use, "
-      .. "including the older gpt-4o family.",
+      .. "including older GPT-6 and GPT-5 models your key can still use.",
   },
   {
     id = "anthropic", label = "Anthropic (Claude) — through OpenRouter", key = "openrouter",
     base_url = "https://openrouter.ai/api/v1/chat/completions",
     model = "anthropic/claude-sonnet-5.5",
     models = {
-      { id = "anthropic/claude-opus-5.5", label = "Claude Opus 5.5 — strongest" },
+      { id = "anthropic/claude-fable-5.2", label = "Claude Fable 5.2 — strongest, newest" },
+      { id = "anthropic/claude-opus-5.5", label = "Claude Opus 5.5 — long agentic work" },
       { id = "anthropic/claude-sonnet-5.5", label = "Claude Sonnet 5.5 — balanced" },
       { id = "anthropic/claude-haiku-5.5", label = "Claude Haiku 5.5 — fastest" },
       { id = "anthropic/claude-opus-5", label = "Claude Opus 5" },
@@ -128,12 +142,16 @@ Settings.providers = {
   {
     id = "gemini", label = "Google Gemini", key = "gemini",
     base_url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-    model = "gemini-2.0-flash",
+    model = "gemini-helium",
     models = {
-      -- The current generation, as Google's routes appear in OpenRouter's live
-      -- catalogue (google/*); Fetch confirms what your key can see.
-      { id = "gemini-4-argon", label = "Gemini 4 Argon — newest" },
-      { id = "gemini-3.8-flash", label = "Gemini 3.8 Flash — newest Flash tier" },
+      -- The current generation (checked Dec 2026): Helium is the fast tier,
+      -- Neon the balanced one, Carbon the deepest reasoning. Argon retired
+      -- 15 Dec 2026 and its calls now route to Carbon, so it is not listed.
+      { id = "gemini-helium", label = "Gemini Helium — newest, fast, the default" },
+      { id = "gemini-4-neon", label = "Gemini 4 Neon — balanced, strong coding" },
+      { id = "gemini-4-carbon", label = "Gemini 4 Carbon — deepest reasoning" },
+      { id = "gemini-4-hydrogen", label = "Gemini 4 Hydrogen — fast, previous" },
+      { id = "gemini-3.8-flash", label = "Gemini 3.8 Flash — Flash tier" },
       { id = "gemini-3.7-flash", label = "Gemini 3.7 Flash" },
       -- Older names that certainly work on this endpoint:
       { id = "gemini-2.5-flash", label = "Gemini 2.5 Flash" },
@@ -145,15 +163,17 @@ Settings.providers = {
   {
     id = "deepseek", label = "DeepSeek", key = "deepseek",
     base_url = "https://api.deepseek.com/v1/chat/completions",
-    model = "deepseek-chat",
+    model = "deepseek-flash",
     models = {
-      { id = "deepseek-chat", label = "DeepSeek Chat — the general model" },
-      { id = "deepseek-reasoner", label = "DeepSeek Reasoner — shows its thinking" },
-      { id = "deepseek-v4.1-flash", label = "DeepSeek V4.1 Flash (from OpenRouter's list)" },
-      { id = "deepseek-v4-pro", label = "DeepSeek V4 Pro" },
+      -- DeepSeek's own API lists exactly these two ids (checked Dec 2026):
+      -- deepseek-flash now serves V4.1 Flash 1214, and the old deepseek-chat
+      -- / deepseek-reasoner aliases retired in Jul 2026.
+      { id = "deepseek-flash", label = "DeepSeek V4.1 Flash — newest, the default" },
+      { id = "deepseek-v4-pro", label = "DeepSeek V4 Pro — reasoning tier" },
     },
-    note = "The reasoner publishes its chain of thought, which KOShell keeps in "
-      .. "the transcript as \"-- thinking --\".",
+    note = "Thinking mode is built into both models now; the reasoning "
+      .. "effort setting steers it. KOShell keeps published thinking in the "
+      .. "transcript as \"-- thinking --\".",
   },
   {
     id = "xai", label = "xAI (Grok)", key = "xai",
@@ -161,7 +181,8 @@ Settings.providers = {
     model = "grok-4.7",
     models = {
       -- Current names from xAI's routes in OpenRouter's live catalogue.
-      { id = "grok-4.7", label = "Grok 4.7 — newest" },
+      { id = "grok-4.7", label = "Grok 4.7 — newest, the default" },
+      { id = "grok-4.3", label = "Grok 4.3 — balanced, cheaper, 1M context" },
       { id = "grok-4.6", label = "Grok 4.6" },
       { id = "grok-4.5", label = "Grok 4.5" },
       { id = "grok-4", label = "Grok 4" },
@@ -176,21 +197,28 @@ Settings.providers = {
       -- The -latest aliases always point at the current model, which is why
       -- they are the defaults here.
       { id = "mistral-large-latest", label = "Mistral Large (alias — always current)" },
-      { id = "mistral-medium-latest", label = "Mistral Medium (alias)" },
       { id = "mistral-small-latest", label = "Mistral Small (alias) — cheap" },
-      { id = "codestral-latest", label = "Codestral (alias) — for code" },
-      { id = "devstral-medium-latest", label = "Devstral (alias) — agentic coding" },
-      -- mistral-large-4-0 is the version those aliases point at today, per
-      -- OpenRouter's live list.
+      { id = "mistral-small-2603", label = "Mistral Small 4 — pinned, balanced" },
+      -- mistral-large-4-0 is the version the Large alias points at today
+      -- (checked Dec 2026). Codestral/Devstral/Medium aliases are retiring
+      -- or retired, so they are no longer listed.
       { id = "mistral-large-4-0", label = "Mistral Large 4 (the current version)" },
+      -- Mistral 5 previews (Dec 2026): behaviour may change before GA.
+      { id = "mistral-5-flash", label = "Mistral 5 Flash — preview, agentic coding" },
+      { id = "mistral-5-nano", label = "Mistral 5 Nano — preview, cheaper" },
     },
   },
   {
     id = "cohere", label = "Cohere", key = "cohere",
     base_url = "https://api.cohere.com/compatibility/v1/chat/completions",
-    model = "command-a-03-2025",
+    model = "command-a-plus-05-2026",
     models = {
-      { id = "command-a-plus", label = "Command A+ — newest (as listed by OpenRouter)" },
+      -- Direct ids from Cohere's model docs (checked Dec 2026); the plain
+      -- "command-a-plus" spelling is OpenRouter's, not Cohere's.
+      { id = "command-a-plus-05-2026", label = "Command A+ — newest, the default" },
+      { id = "command-a-reasoning-08-2025", label = "Command A Reasoning" },
+      { id = "command-a-vision-07-2025", label = "Command A Vision" },
+      { id = "north-mini-code-1.0", label = "North Mini Code — for code" },
       { id = "command-a-03-2025", label = "Command A" },
       { id = "command-r-plus-08-2024", label = "Command R+ — older" },
       { id = "command-r-08-2024", label = "Command R — older" },
@@ -203,17 +231,16 @@ Settings.providers = {
   {
     id = "groq", label = "Groq (very fast)", key = "groq",
     base_url = "https://api.groq.com/openai/v1/chat/completions",
-    model = "llama-3.3-70b-versatile",
+    model = "openai/gpt-oss-120b",
     models = {
-      -- Groq's own model page, production tier:
-      { id = "llama-3.3-70b-versatile", label = "Llama 3.3 70B — the default" },
-      { id = "llama-3.1-8b-instant", label = "Llama 3.1 8B — instant" },
-      { id = "openai/gpt-oss-120b", label = "GPT-OSS 120B — OpenAI's open model" },
+      -- Groq's own model page (checked Dec 2026). The Llama 3.3/3.1 ids
+      -- shut down for free/developer tiers in Aug 2026, so they are gone.
+      { id = "openai/gpt-oss-120b", label = "GPT-OSS 120B — the default" },
       { id = "openai/gpt-oss-20b", label = "GPT-OSS 20B — cheap" },
       -- Preview tier, listed on the same page:
       { id = "qwen/qwen3.8-27b", label = "Qwen 3.8 27B (preview)" },
-      { id = "minimaxai/minimax-m2.7", label = "MiniMax M2.7 (preview)" },
-      { id = "meta-models/muse-spark-open", label = "Muse Spark Open (preview)" },
+      { id = "minimaxai/minimax-m2.7", label = "MiniMax M2.7 (preview, Enterprise only)" },
+      { id = "meta-models/muse-spark-open", label = "Muse Spark Open (preview, Enterprise only)" },
     },
     note = "Fastest inference there is, and has a free tier. Groq retires model "
       .. "names fairly often, so Fetch is worth a tap.",
@@ -223,10 +250,11 @@ Settings.providers = {
     base_url = "https://api.cerebras.ai/v1/chat/completions",
     model = "gpt-oss-120b",
     models = {
-      -- Cerebras' model catalog: shared inference currently serves exactly
-      -- these two, which is why there are only two here.
+      -- Cerebras' model catalog (checked Dec 2026): shared inference
+      -- serves exactly these three; Kimi/GLM there are Dedicated-only.
       { id = "gpt-oss-120b", label = "GPT-OSS 120B — the default" },
-      { id = "qwen-3.8-27b", label = "Qwen 3.8 27B" },
+      { id = "qwen-3.8-27b", label = "Qwen 3.8 27B — vision" },
+      { id = "inkling-2-small", label = "Inkling 2 Small (preview)" },
     },
     note = "Wafer-scale speed, and a free tier. Only a couple of models on "
       .. "shared inference; more live behind Dedicated Inference.",
@@ -234,17 +262,20 @@ Settings.providers = {
   {
     id = "together", label = "Together AI", key = "together",
     base_url = "https://api.together.xyz/v1/chat/completions",
-    model = "openai/gpt-oss-120b",
+    model = "zai-org/GLM-5.3-Flash",
     models = {
-      -- Ids exactly as Together's own models page lists them today:
-      { id = "openai/gpt-oss-120b", label = "GPT-OSS 120B — the default" },
-      { id = "Qwen/Qwen3.8-Flash", label = "Qwen 3.8 Flash" },
-      { id = "deepseek-ai/DeepSeek-V4-Flash-0731", label = "DeepSeek V4 Flash" },
-      { id = "zai-org/GLM-5.2", label = "GLM 5.2" },
-      { id = "Qwen/Qwen3.5-397B-A17b", label = "Qwen 3.5 397B A17B" },
-      { id = "moonshotai/Kimi-K2.7-Code", label = "Kimi K2.7 Code" },
-      { id = "meta-llama/Llama-4-Maverick", label = "Llama 4 Maverick" },
+      -- Ids as Together's serverless catalogue lists them (checked Dec
+      -- 2026). GPT-OSS 120B, Qwen 3.8 Flash and Kimi K2.7 Code were
+      -- removed from serverless in late 2026, so they are not listed.
+      { id = "zai-org/GLM-5.3-Flash", label = "GLM 5.3 Flash — balanced, the default" },
+      { id = "zai-org/GLM-5.3", label = "GLM 5.3" },
+      { id = "deepseek-ai/DeepSeek-V4.1-Flash-1214", label = "DeepSeek V4.1 Flash 1214 — newest" },
+      { id = "moonshotai/Kimi-K3.1-Pro", label = "Kimi K3.1 Pro — newest Kimi" },
+      { id = "moonshotai/Kimi-K3", label = "Kimi K3" },
+      { id = "MiniMaxAI/MiniMax-M3.1-Flash", label = "MiniMax M3.1 Flash" },
+      { id = "Qwen/Qwen3.5-9B", label = "Qwen 3.5 9B — small, cheap" },
       { id = "google/Gemma-4-31B-it-FP8", label = "Gemma 4 31B" },
+      { id = "meta-llama/Llama-4-Maverick", label = "Llama 4 Maverick — older" },
     },
     note = "A large open-model catalogue, including very cheap small ones. The "
       .. "featured names turn over fast, so Fetch gives today's.",
@@ -252,29 +283,41 @@ Settings.providers = {
   {
     id = "fireworks", label = "Fireworks AI", key = "fireworks",
     base_url = "https://api.fireworks.ai/inference/v1/chat/completions",
-    model = "accounts/fireworks/models/llama-v3p3-70b-instruct",
+    model = "accounts/fireworks/models/glm-5p3-flash",
     models = {
-      { id = "accounts/fireworks/models/llama-v3p3-70b-instruct",
-        label = "Llama 3.3 70B" },
-      { id = "accounts/fireworks/models/kimi-k2-instruct", label = "Kimi K2 Instruct" },
+      -- Serverless ids from Fireworks' pricing/catalogue (checked Dec
+      -- 2026); the old Llama 3.3 and Kimi K2 ids are no longer served.
+      { id = "accounts/fireworks/models/glm-5p3-flash",
+        label = "GLM 5.3 Flash — balanced, the default" },
+      { id = "accounts/fireworks/models/glm-5p3", label = "GLM 5.3" },
+      { id = "accounts/fireworks/models/deepseek-v4p1-flash-1214",
+        label = "DeepSeek V4.1 Flash 1214 — newest" },
+      { id = "accounts/fireworks/models/kimi-k3p1-pro", label = "Kimi K3.1 Pro — newest Kimi" },
+      { id = "accounts/fireworks/models/kimi-k3", label = "Kimi K3" },
+      { id = "accounts/fireworks/models/qwen4-max", label = "Qwen4 Max — newest Qwen" },
+      { id = "accounts/fireworks/models/minimax-m3p1-flash", label = "MiniMax M3.1 Flash" },
+      { id = "accounts/fireworks/models/ember-1", label = "Ember 1" },
+      { id = "accounts/fireworks/models/muse-spark-open", label = "Muse Spark Open" },
     },
-    note = "Model ids are long paths (accounts/fireworks/models/...). Today's "
-      .. "newest serverless models there include Ember-1, Kimi K3, GLM 5.3, "
-      .. "DeepSeek V4.1 Flash and Nemotron 3.5 Super VL — Fetch gives the "
-      .. "exact id strings, so use it here.",
+    note = "Model ids are long paths (accounts/fireworks/models/...). Fetch "
+      .. "gives the exact current id strings, so it is worth a tap here.",
   },
   {
     id = "deepinfra", label = "DeepInfra", key = "deepinfra",
     base_url = "https://api.deepinfra.com/v1/openai/chat/completions",
-    model = "openai/gpt-oss-120b",
+    model = "deepseek-ai/DeepSeek-V4.1-Flash-1214",
     models = {
-      -- Ids from DeepInfra's live /models (Oct 2026). The old default,
-      -- meta-llama/Llama-3.3-70B-Instruct, had already been retired.
-      { id = "openai/gpt-oss-120b", label = "GPT-OSS 120B — the default" },
+      -- Ids from DeepInfra's catalogue/pricing (checked Dec 2026).
+      { id = "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        label = "DeepSeek V4.1 Flash 1214 — newest, the default" },
+      { id = "zai-org/GLM-5.3-Flash", label = "GLM 5.3 Flash — balanced" },
+      { id = "zai-org/GLM-5.3", label = "GLM 5.3" },
+      { id = "moonshotai/Kimi-K3.1-Pro", label = "Kimi K3.1 Pro — newest Kimi" },
+      { id = "Qwen/Qwen4-Max", label = "Qwen4 Max — newest Qwen" },
+      { id = "Qwen/Qwen4-35B-A3B", label = "Qwen4 35B A3B — open, cheap" },
       { id = "Qwen/Qwen3.8-27B", label = "Qwen 3.8 27B" },
       { id = "Qwen/Qwen3.8-Flash", label = "Qwen 3.8 Flash — cheap" },
-      { id = "deepseek-ai/DeepSeek-V4.1-Flash", label = "DeepSeek V4.1 Flash" },
-      { id = "zai-org/GLM-5.3-Flash", label = "GLM 5.3 Flash" },
+      { id = "openai/gpt-oss-120b", label = "GPT-OSS 120B" },
       { id = "meta-llama/Llama-3.3-70B-Instruct-Turbo", label = "Llama 3.3 70B Turbo" },
       { id = "deepseek-ai/DeepSeek-R1-0528", label = "DeepSeek R1 — reasons" },
     },
@@ -284,38 +327,53 @@ Settings.providers = {
   {
     id = "sambanova", label = "SambaNova", key = "sambanova",
     base_url = "https://api.sambanova.ai/v1/chat/completions",
-    model = "gpt-oss-120b",
+    model = "MiniMax-M3.1-Flash",
     models = {
-      -- SambaNova's current catalogue (Oct 2026): the old Llama 3.3 and
-      -- Qwen 2.5 ids are no longer served.
-      { id = "gpt-oss-120b", label = "GPT-OSS 120B — the default" },
-      { id = "DeepSeek-V3.2", label = "DeepSeek V3.2" },
-      { id = "DeepSeek-V3.1", label = "DeepSeek V3.1 — older" },
-      { id = "Meta-Llama-3.3-70B-Instruct", label = "Llama 3.3 70B" },
-      { id = "MiniMax-M3.1-Flash", label = "MiniMax M3.1 Flash" },
-      { id = "gemma-4-31B-it", label = "Gemma 4 31B" },
+      -- SambaNova's whole current catalogue (checked Dec 2026): four
+      -- preview models. DeepSeek V3.x and Llama 3.3 were removed in
+      -- Nov 2026 and now return 410.
+      { id = "MiniMax-M3.1-Flash", label = "MiniMax M3.1 Flash — the default (preview)" },
+      { id = "GLM-5.3", label = "GLM 5.3 (preview)" },
+      { id = "gpt-oss-120b", label = "GPT-OSS 120B (preview)" },
+      { id = "gemma-4-31B-it", label = "Gemma 4 31B (preview)" },
     },
     note = "Fast inference with a free developer tier. Fetch lists what the "
       .. "shared endpoint is serving today.",
   },
   {
-    id = "nebius", label = "Nebius AI Studio", key = "nebius",
+    id = "nebius", label = "Nebius Token Factory (AI Studio)", key = "nebius",
     base_url = "https://api.studio.nebius.com/v1/chat/completions",
-    model = "meta-llama/Llama-3.3-70B-Instruct",
-    models = {},
+    model = "zai-org/GLM-5.3-Flash",
+    models = {
+      -- Token Factory catalogue (checked Dec 2026); the old Llama 3.3
+      -- default was removed from serverless in Aug 2026.
+      { id = "zai-org/GLM-5.3-Flash", label = "GLM 5.3 Flash — balanced, the default" },
+      { id = "zai-org/GLM-5.3", label = "GLM 5.3" },
+      { id = "deepseek-ai/DeepSeek-V4.1-Flash-1017", label = "DeepSeek V4.1 Flash 1017" },
+      { id = "moonshotai/Kimi-K3.1-Pro", label = "Kimi K3.1 Pro — newest Kimi" },
+      { id = "moonshotai/Kimi-K3", label = "Kimi K3" },
+      { id = "Qwen/Qwen3.8-27B", label = "Qwen 3.8 27B" },
+      { id = "openai/gpt-oss-120b", label = "GPT-OSS 120B" },
+    },
     note = "A large open-model catalogue that changes often — Fetch works here.",
   },
   {
     id = "novita", label = "Novita AI", key = "novita",
     base_url = "https://api.novita.ai/v3/openai/chat/completions",
-    model = "deepseek/deepseek-v4.1-flash",
+    model = "deepseek/deepseek-v4.1-flash-1214",
     models = {
-      -- Novita's live catalogue (Oct 2026).
-      { id = "deepseek/deepseek-v4.1-flash", label = "DeepSeek V4.1 Flash — the default" },
-      { id = "deepseek/deepseek-v4-pro-0813", label = "DeepSeek V4 Pro" },
-      { id = "moonshotai/kimi-k3", label = "Kimi K3" },
+      -- Novita's live catalogue (checked Dec 2026).
+      { id = "deepseek/deepseek-v4.1-flash-1214",
+        label = "DeepSeek V4.1 Flash 1214 — newest, the default" },
+      { id = "zai-org/glm-5.3-flash", label = "GLM 5.3 Flash — balanced, cheaper" },
+      { id = "zai-org/glm-5.4", label = "GLM 5.4 — newest GLM" },
       { id = "zai-org/glm-5.3", label = "GLM 5.3" },
-      { id = "zai-org/glm-5.3-flash", label = "GLM 5.3 Flash — cheaper" },
+      { id = "moonshotai/kimi-k3.1-pro", label = "Kimi K3.1 Pro — newest Kimi" },
+      { id = "moonshotai/kimi-k3", label = "Kimi K3" },
+      { id = "qwen/qwen4-max", label = "Qwen4 Max — newest Qwen" },
+      { id = "qwen/qwen4-35b-a3b", label = "Qwen4 35B A3B — open, cheap" },
+      { id = "qwen/qwen3.8-flash", label = "Qwen 3.8 Flash — cheap" },
+      { id = "deepseek/deepseek-v4.1-flash", label = "DeepSeek V4.1 Flash" },
       { id = "minimax/minimax-m3.1-flash", label = "MiniMax M3.1 Flash" },
     },
     note = "Open-model hosting with a free trial credit. Fetch, or type the id "
@@ -328,17 +386,27 @@ Settings.providers = {
     base_url = "https://openrouter.ai/api/v1/chat/completions",
     model = "anthropic/claude-sonnet-5.5",
     models = {
+      -- Refreshed against OpenRouter's catalogue in Dec 2026. Argon retired
+      -- 15 Dec 2026, so the Gemini entries are Helium/Neon/Carbon now.
+      { id = "anthropic/claude-fable-5.2", label = "Claude Fable 5.2 — strongest" },
       { id = "anthropic/claude-opus-5.5", label = "Claude Opus 5.5" },
-      { id = "anthropic/claude-sonnet-5.5", label = "Claude Sonnet 5.5" },
-      { id = "openai/gpt-6.1-sol-pro", label = "GPT-6.1 Sol Pro" },
-      { id = "openai/gpt-6.1-sol", label = "GPT-6.1 Sol" },
-      { id = "google/gemini-4-argon", label = "Gemini 4 Argon" },
+      { id = "anthropic/claude-sonnet-5.5", label = "Claude Sonnet 5.5 — balanced, the default" },
+      { id = "openai/gpt-6.3-astra", label = "GPT-6.3 Astra — newest flagship" },
+      { id = "openai/gpt-6.2-sol", label = "GPT-6.2 Sol — balanced" },
+      { id = "openai/gpt-6.1-terra", label = "GPT-6.1 Terra — fast, cheaper" },
+      { id = "google/gemini-helium", label = "Gemini Helium — newest, fast" },
+      { id = "google/gemini-4-neon", label = "Gemini 4 Neon — balanced" },
+      { id = "google/gemini-4-carbon", label = "Gemini 4 Carbon — deepest reasoning" },
       { id = "x-ai/grok-4.7", label = "Grok 4.7" },
+      { id = "qwen/qwen4-max", label = "Qwen4 Max — newest Qwen" },
       { id = "qwen/qwen3.8-max-prime", label = "Qwen 3.8 Max Prime" },
       { id = "z-ai/glm-5.3-prime", label = "GLM 5.3 Prime" },
+      { id = "deepseek/deepseek-v4.1-flash-1214", label = "DeepSeek V4.1 Flash 1214 — newest" },
       { id = "deepseek/deepseek-v4.1-flash", label = "DeepSeek V4.1 Flash" },
       { id = "mistralai/mistral-large-4-0", label = "Mistral Large 4" },
+      { id = "moonshotai/kimi-k3.1-pro", label = "Kimi K3.1 Pro — newest Kimi" },
       { id = "moonshotai/kimi-k3", label = "Kimi K3" },
+      { id = "minimax/minimax-m4", label = "MiniMax M4 — newest MiniMax" },
       -- The :free routes cost nothing (with a daily request cap). They are
       -- deliberately at the end of the list: quality and availability vary.
       { id = "openrouter/free", label = "OpenRouter Free — automatic free route" },
@@ -357,21 +425,25 @@ Settings.providers = {
     base_url = "https://aihubmix.com/v1/chat/completions",
     model = "coding-glm-5.3-free",
     models = {
-      -- Paid ids exactly as AIHubMix's own live catalogue lists them (Nov
-      -- 2026). A gateway's names churn quickly, so Fetch is worth a tap; the
-      -- ids below were checked against its public /v1/models.
-      { id = "gpt-5.6-terra", label = "GPT-5.6 Terra — OpenAI's newest" },
-      { id = "gpt-5.6-sol-pro", label = "GPT-5.6 Sol Pro — deepest reasoning" },
-      { id = "claude-opus-4-8", label = "Claude Opus 4.8 — Anthropic's strongest" },
-      { id = "claude-sonnet-4-6", label = "Claude Sonnet 4.6 — balanced" },
-      { id = "gemini-3.5-flash", label = "Gemini 3.5 Flash" },
+      -- Paid ids as AIHubMix's own model pages list them (checked Dec
+      -- 2026). A gateway's names churn quickly, so Fetch is worth a tap.
+      { id = "gpt-6.3-astra", label = "GPT-6.3 Astra — OpenAI's newest flagship" },
+      { id = "gpt-6.1-terra", label = "GPT-6.1 Terra — fast, cheaper" },
+      { id = "gpt-6-sol", label = "GPT-6 Sol" },
+      { id = "gpt-6-luna", label = "GPT-6 Luna — cheapest GPT" },
+      { id = "claude-opus-5-5", label = "Claude Opus 5.5 — Anthropic's strongest here" },
+      { id = "claude-sonnet-5-5", label = "Claude Sonnet 5.5 — balanced" },
+      { id = "claude-haiku-5-5", label = "Claude Haiku 5.5 — fastest" },
+      { id = "gemini-3.5-flash", label = "Gemini 3.5 Flash — older" },
       { id = "qwen3.8-max", label = "Qwen 3.8 Max" },
+      { id = "kimi-k3.1-pro", label = "Kimi K3.1 Pro — newest Kimi" },
       { id = "kimi-k3", label = "Kimi K3 — 1M-token context" },
       { id = "glm-5.3", label = "GLM 5.3 — agentic coding" },
+      { id = "deepseek-v4.1-flash-1017", label = "DeepSeek V4.1 Flash 1017 — cheaper" },
       { id = "deepseek-v4-pro", label = "DeepSeek V4 Pro" },
-      { id = "deepseek-v4.1-flash", label = "DeepSeek V4.1 Flash — cheaper" },
       { id = "grok-4.7", label = "Grok 4.7" },
-      { id = "minimax-m3", label = "MiniMax M3" },
+      { id = "minimax-m3.1-flash", label = "MiniMax M3.1 Flash" },
+      { id = "minimax-m3", label = "MiniMax M3 — older" },
       -- The -free ids cost nothing and need no card on file; each has its own
       -- caps (most are 5 requests/minute, 100 requests/day and 1M tokens/day).
       { id = "coding-glm-5.3-free", label = "GLM 5.3 (coding) — free, the default" },
@@ -408,9 +480,12 @@ Settings.providers = {
       { id = "anthropic/claude-opus-5.5", label = "Anthropic Claude Opus 5.5" },
       { id = "anthropic/claude-opus-5", label = "Anthropic Claude Opus 5" },
       { id = "anthropic/claude-opus-4.8", label = "Anthropic Claude Opus 4.8" },
-      { id = "anthropic/claude-sonnet-5.5", label = "Anthropic Claude Sonnet 5.5" },
+      { id = "openai/gpt-6.2-sol", label = "OpenAI GPT-6.2 Sol — balanced" },
+      { id = "anthropic/claude-sonnet-5.5", label = "Anthropic Claude Sonnet 5.5 — balanced" },
       { id = "anthropic/claude-sonnet-5", label = "Anthropic Claude Sonnet 5" },
-      { id = "anthropic/claude-haiku-4.5", label = "Anthropic Claude Haiku 4.5 — fastest" },
+      -- OrcaRouter does not carry Haiku 5.5 (checked Dec 2026), so 4.5 is
+      -- still its fastest Claude tier; do not rename this id.
+      { id = "anthropic/claude-haiku-4.5", label = "Anthropic Claude Haiku 4.5 — fastest here" },
     },
     note = "A model router: one sk-orca-* key reaches Anthropic, OpenAI, Google "
       .. "and the open-weight labs through api.orcarouter.ai. The headline model "
@@ -422,22 +497,23 @@ Settings.providers = {
   {
     id = "nvidia", label = "NVIDIA NIM (build.nvidia.com)", key = "nvidia",
     base_url = "https://integrate.api.nvidia.com/v1/chat/completions",
-    model = "nvidia/nemotron-3.5-lightning-30b-a3b",
+    model = "nvidia/nemotron-3.5-super-vl-120b-a12b",
     models = {
       -- These are the ids NVIDIA's own /v1/models returned when this list was
       -- built (NVIDIA's endpoint lists them without a key), so they are not
       -- guesses. Fetch gives the current ones.
       { id = "nvidia/nemotron-3.5-lightning-30b-a3b",
-        label = "Nemotron 3.5 Lightning 30B — the default" },
+        label = "Nemotron 3.5 Lightning 30B — fast" },
       { id = "nvidia/nemotron-3.5-super-vl-120b-a12b",
-        label = "Nemotron 3.5 Super VL 120B — vision" },
+        label = "Nemotron 3.5 Super VL 120B — balanced, vision, the default" },
       { id = "nvidia/nemotron-3.5-bolt-e4b", label = "Nemotron 3.5 Bolt E4B — small, fast" },
       { id = "nvidia/nemotron-3-super-120b-a12b", label = "Nemotron 3 Super 120B" },
       { id = "nvidia/nemotron-3-ultra-550b-a55b", label = "Nemotron 3 Ultra 550B — strongest" },
       { id = "nvidia/nemotron-nano-3-30b-a3b", label = "Nemotron Nano 3 30B — small" },
       { id = "nvidia/llama-3.1-nemotron-ultra-253b-v1", label = "Nemotron Ultra 253B (Llama base)" },
       { id = "nvidia/nemotron-4-340b-instruct", label = "Nemotron 4 340B" },
-      { id = "moonshotai/kimi-k2.6", label = "Kimi K2.6 (hosted by NVIDIA)" },
+      { id = "moonshotai/kimi-k3.1-pro", label = "Kimi K3.1 Pro (hosted by NVIDIA)" },
+      { id = "moonshotai/kimi-k2.6", label = "Kimi K2.6 (hosted by NVIDIA, older)" },
       { id = "deepseek-ai/deepseek-v4.1-flash", label = "DeepSeek V4.1 Flash" },
       { id = "z-ai/glm-5.3-flash", label = "GLM 5.3 Flash" },
       { id = "openai/gpt-oss-20b", label = "GPT-OSS 20B (open weights)" },
@@ -451,25 +527,34 @@ Settings.providers = {
     base_url = "https://api.perplexity.ai/chat/completions",
     model = "sonar",
     models = {
-      { id = "sonar", label = "Sonar — searches the web and answers" },
-      { id = "sonar-pro", label = "Sonar Pro" },
-      { id = "sonar-reasoning", label = "Sonar Reasoning" },
+      -- Perplexity ended Sonar Chat Completions on 2026-09-27; these are
+      -- legacy ids. The current Agent API takes model "perplexity/sonar"
+      -- plus a web_search tool, or an effort level instead of a model --
+      -- a different request shape than this provider sends, so this entry
+      -- needs plugin work before it works again (checked Dec 2026).
+      { id = "sonar", label = "Sonar — legacy id, chat API ended Sep 2026" },
+      { id = "sonar-pro", label = "Sonar Pro — legacy id" },
+      { id = "sonar-reasoning", label = "Sonar Reasoning — legacy id" },
     },
     no_tools = true,
-    note = "Perplexity's API does not take tool calls, so KOShell cannot run "
-      .. "commands or touch files with it: it can only answer questions.",
+    note = "Perplexity ended the Sonar chat-completions API in Sep 2026 and "
+      .. "moved to an Agent API with a different request shape, which KOShell "
+      .. "does not speak yet -- expect this provider to fail until that is "
+      .. "added. It never took tool calls, so it could only answer questions.",
   },
   {
     id = "moonshot", label = "Moonshot (Kimi)", key = "moonshot",
     base_url = "https://api.moonshot.ai/v1/chat/completions",
-    model = "kimi-k3",
+    model = "kimi-k3.1-pro",
     models = {
-      -- Ids from Moonshot's own platform docs, where K3 is the current
-      -- flagship (1M-token context).
-      { id = "kimi-k3", label = "Kimi K3 — newest, the flagship" },
-      { id = "kimi-k2.7-code", label = "Kimi K2.7 Code — for coding agents" },
-      { id = "kimi-k2.7-code-highspeed", label = "Kimi K2.7 Code Highspeed" },
-      { id = "kimi-k2.6", label = "Kimi K2.6 — general" },
+      -- Checked Dec 2026: K3.1 Pro is the current flagship (1M context).
+      -- The K2.6/K2.7 ids close to new accounts and retire by end of
+      -- Dec 2026, so they are marked as going away.
+      { id = "kimi-k3.1-pro", label = "Kimi K3.1 Pro — newest, the flagship" },
+      { id = "kimi-k3.1-pro-highspeed", label = "Kimi K3.1 Pro Highspeed — faster, pricier" },
+      { id = "kimi-k3", label = "Kimi K3 — previous flagship" },
+      { id = "kimi-k2.7-code", label = "Kimi K2.7 Code — retiring Dec 2026" },
+      { id = "kimi-k2.6", label = "Kimi K2.6 — retiring Dec 2026" },
     },
     note = "api.moonshot.ai is the international endpoint; the Chinese "
       .. "platform is api.moonshot.cn and the two keys are not interchangeable.",
@@ -479,8 +564,11 @@ Settings.providers = {
     base_url = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
     model = "qwen3.8-flash",
     models = {
-      -- Ids from Alibaba's Model Studio model page (updated 2026-10-11):
-      { id = "qwen3.8-max", label = "Qwen 3.8 Max — strongest" },
+      -- Ids from Alibaba's Model Studio model page (checked Dec 2026).
+      -- There is no qwen4-plus/qwen4-flash yet, so Flash stays on 3.8.
+      { id = "qwen4-max", label = "Qwen4 Max — newest, strongest" },
+      { id = "qwen4-35b-a3b", label = "Qwen4 35B A3B — open, cheap" },
+      { id = "qwen3.8-max", label = "Qwen 3.8 Max — previous flagship" },
       { id = "qwen3.8-flash", label = "Qwen 3.8 Flash — the default, fast" },
       { id = "qwen3.7-plus", label = "Qwen 3.7 Plus" },
       { id = "qwen3.8-omni-flash", label = "Qwen 3.8 Omni Flash — text, image, audio" },
@@ -500,12 +588,13 @@ Settings.providers = {
   {
     id = "zai", label = "Z.ai (GLM)", key = "zai",
     base_url = "https://api.z.ai/api/paas/v4/chat/completions",
-    model = "glm-5.3",
+    model = "glm-5.3-flash",
     models = {
-      -- Z.ai's own docs currently headline GLM-5.3 (with a "migrate to
-      -- GLM-5.3" note), so that is the default here.
-      { id = "glm-5.3", label = "GLM 5.3 — newest" },
-      { id = "glm-5.3-flash", label = "GLM 5.3 Flash — cheaper" },
+      -- Checked Dec 2026: GLM-5.4 is the flagship (public Model API since
+      -- 2 Dec 2026); 5.3 Flash is the balanced value default.
+      { id = "glm-5.4", label = "GLM 5.4 — newest flagship" },
+      { id = "glm-5.3", label = "GLM 5.3" },
+      { id = "glm-5.3-flash", label = "GLM 5.3 Flash — balanced, the default" },
       { id = "glm-5.3-flashx", label = "GLM 5.3 FlashX — fastest" },
       { id = "glm-5.2", label = "GLM 5.2" },
       { id = "glm-4.6", label = "GLM 4.6 — older, still solid" },
@@ -516,39 +605,56 @@ Settings.providers = {
   {
     id = "vercel", label = "Vercel AI Gateway", key = "vercel",
     base_url = "https://ai-gateway.vercel.sh/v1/chat/completions",
-    model = "openai/gpt-oss-120b",
+    model = "anthropic/claude-sonnet-5.5",
     models = {
-      -- Gateway ids are vendor/model; these were in its live catalogue in
-      -- Oct 2026. Fetch gives the current list.
-      { id = "openai/gpt-oss-120b", label = "GPT-OSS 120B — the default" },
-      { id = "openai/gpt-5.6-luna", label = "GPT-5.6 Luna" },
-      { id = "openai/gpt-6.1-sol", label = "GPT-6.1 Sol" },
-      { id = "anthropic/claude-sonnet-5.5", label = "Claude Sonnet 5.5" },
-      { id = "google/gemini-4-argon", label = "Gemini 4 Argon" },
+      -- Gateway ids are vendor/model (checked Dec 2026; note Qwen is
+      -- alibaba/* here). Gemini Argon retired in Dec 2026, so Neon is
+      -- listed instead. Fetch gives the current list.
+      { id = "anthropic/claude-sonnet-5.5", label = "Claude Sonnet 5.5 — balanced, the default" },
+      { id = "anthropic/claude-fable-5.2", label = "Claude Fable 5.2 — strongest" },
+      { id = "anthropic/claude-opus-5.5", label = "Claude Opus 5.5" },
+      { id = "anthropic/claude-haiku-5.5", label = "Claude Haiku 5.5 — fastest" },
+      { id = "openai/gpt-6.2-sol", label = "GPT-6.2 Sol — balanced" },
+      { id = "google/gemini-4-neon", label = "Gemini 4 Neon — balanced" },
+      { id = "alibaba/qwen4-max", label = "Qwen4 Max — newest Qwen" },
+      { id = "alibaba/qwen4-35b-a3b", label = "Qwen4 35B A3B — cheap" },
       { id = "deepseek/deepseek-v4.1-flash", label = "DeepSeek V4.1 Flash" },
-      { id = "alibaba/qwen3.5-flash", label = "Qwen 3.5 Flash" },
+      { id = "openai/gpt-oss-120b", label = "GPT-OSS 120B — open, cheap" },
     },
     note = "One key for many vendors' models, with ids like vendor/model. Fetch "
       .. "gives the current list.",
   },
   {
-    id = "opencode", label = "OpenCode Zen", key = "opencode",
+    id = "opencode", label = "OpenCode Console (was Zen)", key = "opencode",
     base_url = "https://opencode.ai/zen/v1/chat/completions",
-    model = "deepseek-v4.1-flash-free",
+    model = "claude-sonnet-5-5",
     models = {
-      -- OpenCode Zen's free models (Oct 2026). They are free to use but rate
-      -- limited, so a busy answer may be a 429 rather than a failure.
-      { id = "deepseek-v4.1-flash-free", label = "DeepSeek V4.1 Flash — free, the default" },
-      { id = "big-pickle", label = "Big Pickle — free" },
-      { id = "beam-free", label = "Beam — free" },
-      { id = "flint-40b-free", label = "Flint 40B — free" },
-      { id = "mimo-v2.6-flash-free", label = "MiMo V2.6 Flash — free" },
-      { id = "nemotron-3.5-lightning-free", label = "Nemotron 3.5 Lightning — free" },
-      { id = "nemotron-3.5-super-vl-free", label = "Nemotron 3.5 Super VL — free" },
-      { id = "glm-5.3-flash-free", label = "GLM 5.3 Flash — free" },
+      -- Checked Dec 2026: Zen became Console, and its free models now
+      -- require the OpenCode client itself -- other clients get HTTP 403
+      -- even with a key. So the default is a paid id, and the -free ids
+      -- below are listed only so Fetch/typing can find them; expect 403.
+      { id = "claude-sonnet-5-5", label = "Claude Sonnet 5.5 — balanced, the default (paid)" },
+      { id = "gpt-6.3-astra", label = "GPT-6.3 Astra — newest flagship (paid)" },
+      { id = "gpt-6.2-sol", label = "GPT-6.2 Sol — balanced (paid)" },
+      { id = "claude-fable-5-2", label = "Claude Fable 5.2 — strongest (paid)" },
+      { id = "claude-opus-5-5", label = "Claude Opus 5.5 (paid)" },
+      { id = "claude-haiku-5-5", label = "Claude Haiku 5.5 — fastest (paid)" },
+      { id = "gemini-4-neon", label = "Gemini 4 Neon (paid)" },
+      { id = "gemini-4-carbon", label = "Gemini 4 Carbon (paid)" },
+      { id = "qwen3.8-max", label = "Qwen 3.8 Max (paid)" },
+      { id = "deepseek-v4.1-flash", label = "DeepSeek V4.1 Flash (paid)" },
+      { id = "glm-5.3", label = "GLM 5.3 (paid)" },
+      { id = "kimi-k3.1-pro", label = "Kimi K3.1 Pro (paid)" },
+      { id = "deepseek-v4.1-flash-free", label = "DeepSeek V4.1 Flash — free, OpenCode app only" },
+      { id = "big-pickle", label = "Big Pickle — free, OpenCode app only" },
+      { id = "mimo-v2.6-flash-free", label = "MiMo V2.6 Flash — free, OpenCode app only" },
+      { id = "nemotron-3.5-lightning-free", label = "Nemotron 3.5 Lightning — free, app only" },
+      { id = "nemotron-3.5-super-vl-free", label = "Nemotron 3.5 Super VL — free, app only" },
     },
-    note = "A coding-oriented gateway. The -free ids cost nothing but have "
-      .. "usage limits; paid ids use the same key. Fetch shows today's list.",
+    note = "A coding-oriented gateway (Zen is now Console). Its free models "
+      .. "only work inside the OpenCode client and answer 403 to other "
+      .. "clients, so KOShell needs a paid id and balance here. Fetch shows "
+      .. "today's list.",
   },
 
   -- ------------------------------------------------------------- free tiers
@@ -564,7 +670,8 @@ Settings.providers = {
       -- Concrete tool-capable ids from the live catalogue: the turbo (free
       -- token) ones first, then paid-tier ones worth knowing about.
       { id = "gpt-oss:20b", label = "GPT-OSS 20B — free tier, tools" },
-      { id = "codestral-latest", label = "Codestral — free tier, tools (code)" },
+      { id = "gemma4:31b", label = "Gemma 4 31B — free tier" },
+      { id = "gpt-oss:120b", label = "GPT-OSS 120B — catalogue" },
       { id = "nemotron-3-nano:30b", label = "Nemotron 3 Nano 30B — free tier, tools" },
       { id = "deepseek-v4.1-flash", label = "DeepSeek V4.1 Flash — free tier, tools" },
       { id = "glm-5.3", label = "GLM 5.3 — free tier, tools" },
@@ -572,7 +679,7 @@ Settings.providers = {
       { id = "deepseek-v4-pro", label = "DeepSeek V4 Pro — paid tier, tools" },
       { id = "pro", label = "Pro — higher quality paid selector" },
       { id = "gpt-5.6-sol", label = "GPT-5.6 Sol — paid tier, tools" },
-      { id = "kimi-k2.7-code", label = "Kimi K2.7 Code — paid tier, tools" },
+      { id = "kimi-k2.7-code", label = "Kimi K2.7 Code — retiring Dec 2026" },
     },
     note = "A free OpenAI-compatible API: get a free token at dash.llm7.io and "
       .. "paste it here (100k tokens/day, 60 requests/minute). "
@@ -625,18 +732,17 @@ Settings.providers = {
     base_url = "https://api.kilo.ai/api/gateway/chat/completions",
     model = "kilo-auto/free",
     models = {
-      -- Kilo's free gateway routes (Oct 2026). kilo-auto/free picks one that
-      -- is available, so it survives individual free models being retired.
+      -- Kilo's free gateway routes (checked Dec 2026). kilo-auto/free
+      -- picks one that is available, so it survives individual free
+      -- models being retired; prompts on it may be logged.
       { id = "kilo-auto/free", label = "Kilo Auto Free — picks an available free model" },
+      { id = "nvidia/nemotron-3.5-super-vl:free", label = "Nemotron 3.5 Super VL — free" },
       { id = "nvidia/nemotron-3.5-lightning:free", label = "Nemotron 3.5 Lightning — free" },
       { id = "nvidia/nemotron-3-ultra-550b-a55b:free", label = "Nemotron 3 Ultra — free" },
-      { id = "nvidia/nemotron-3.5-super-vl:free", label = "Nemotron 3.5 Super VL — free" },
-      { id = "recursive/flint-v1.0:free", label = "Flint v1.0 — free" },
-      { id = "cohere/north-mini-code:free", label = "North Mini Code — free" },
-      { id = "dots-studio/dots-3-note-preview:free", label = "Dots 3 Note — free preview" },
-      { id = "liquid/lfm-2.5-2.6b:free", label = "LFM 2.5 2.6B — free, tiny" },
-      { id = "xingchen-agi/xing4.0-29b-a4b:free", label = "Xing 4.0 29B — free" },
-      { id = "reflection/beam-free", label = "Beam — free" },
+      { id = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        label = "Nemotron 3 Nano Omni — free" },
+      { id = "recursive/flint-v1.1:free", label = "Flint v1.1 — free" },
+      { id = "upstage/solar-mini-4-5-free", label = "Solar Mini 4.5 — free" },
       { id = "openrouter/free", label = "OpenRouter Free route — free" },
     },
     note = "Kilo's gateway serves several free models without a key; "
@@ -646,12 +752,18 @@ Settings.providers = {
   {
     id = "cloudflare", label = "Cloudflare Workers AI (free tier)", key = "cloudflare",
     base_url = "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1/chat/completions",
-    model = "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    model = "@cf/qwen/qwen3.8-27b",
     requires_account_id = "cloudflare_account_id",
     models = {
-      -- Cloudflare's Workers AI catalogue (Oct 2026). Ids always start @cf/.
+      -- Cloudflare's Workers AI catalogue (checked Dec 2026). Ids always
+      -- start @cf/. The frontier ids (GLM 5.3, DeepSeek V4.1 Flash) need
+      -- Workers Paid or prepaid credits, so the default stays free-tier.
+      { id = "@cf/qwen/qwen3.8-27b", label = "Qwen 3.8 27B — balanced, the default" },
+      { id = "@cf/zai-org/glm-5.3", label = "GLM 5.3 — paid tier" },
+      { id = "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+        label = "DeepSeek V4.1 Flash 1017 — paid tier" },
       { id = "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-        label = "Llama 3.3 70B — the default" },
+        label = "Llama 3.3 70B — older, short context" },
       { id = "@cf/meta/llama-4-scout-17b-16e-instruct", label = "Llama 4 Scout 17B" },
       { id = "@cf/openai/gpt-oss-120b", label = "GPT-OSS 120B" },
       { id = "@cf/google/gemma-4-26b-a4b-it", label = "Gemma 4 26B" },
@@ -667,19 +779,22 @@ Settings.providers = {
   {
     id = "ollama-cloud", label = "Ollama Cloud (free tier)", key = "ollama-cloud",
     base_url = "https://ollama.com/v1/chat/completions",
-    model = "gpt-oss:120b",
+    model = "deepseek-v4.1-flash",
     models = {
-      -- Ollama's hosted catalogue (Oct 2026). Local Ollama remains a separate
-      -- provider: this one talks to ollama.com and needs a key.
-      { id = "gpt-oss:120b", label = "GPT-OSS 120B — the default" },
-      { id = "gpt-oss:20b", label = "GPT-OSS 20B — faster" },
-      { id = "deepseek-v4.1-flash", label = "DeepSeek V4.1 Flash" },
+      -- Ollama's hosted catalogue (checked Dec 2026; the flash id now
+      -- serves the 1214 build). Local Ollama remains a separate provider:
+      -- this one talks to ollama.com and needs a key.
+      { id = "deepseek-v4.1-flash", label = "DeepSeek V4.1 Flash — newest, the default" },
+      { id = "glm-5.4", label = "GLM 5.4 — newest GLM" },
+      { id = "glm-5.3-flash", label = "GLM 5.3 Flash — balanced, cheaper" },
       { id = "glm-5.3", label = "GLM 5.3" },
-      { id = "glm-5.3-flash", label = "GLM 5.3 Flash — cheaper" },
+      { id = "kimi-k3.1-pro", label = "Kimi K3.1 Pro — newest Kimi" },
       { id = "kimi-k3", label = "Kimi K3" },
-      { id = "kimi-k2.7-code", label = "Kimi K2.7 Code" },
-      { id = "minimax-m3", label = "MiniMax M3" },
+      { id = "minimax-m3.1-flash", label = "MiniMax M3.1 Flash" },
       { id = "mistral-large-4", label = "Mistral Large 4" },
+      { id = "gemma4:31b", label = "Gemma 4 31B — low usage" },
+      { id = "gpt-oss:120b", label = "GPT-OSS 120B" },
+      { id = "gpt-oss:20b", label = "GPT-OSS 20B — faster" },
       { id = "nemotron-3-ultra", label = "Nemotron 3 Ultra" },
     },
     note = "Ollama's hosted models, not your own machine (choose \"Ollama (your "
@@ -689,12 +804,15 @@ Settings.providers = {
   {
     id = "huggingface", label = "Hugging Face Inference Providers (free tier)", key = "huggingface",
     base_url = "https://router.huggingface.co/v1/chat/completions",
-    model = "openai/gpt-oss-120b",
+    model = "deepseek-ai/DeepSeek-V4.1-Flash",
     models = {
-      -- The router's catalogue (Oct 2026), served by several inference
-      -- partners behind one token.
-      { id = "openai/gpt-oss-120b", label = "GPT-OSS 120B — the default" },
-      { id = "deepseek-ai/DeepSeek-V4.1-Flash-1017", label = "DeepSeek V4.1 Flash" },
+      -- The router's catalogue (checked Dec 2026), served by several
+      -- inference partners behind one token.
+      { id = "deepseek-ai/DeepSeek-V4.1-Flash",
+        label = "DeepSeek V4.1 Flash — balanced, the default" },
+      { id = "deepseek-ai/DeepSeek-V4.1-Flash-1017", label = "DeepSeek V4.1 Flash 1017" },
+      { id = "moonshotai/Kimi-K3.1-Pro", label = "Kimi K3.1 Pro — newest Kimi" },
+      { id = "openai/gpt-oss-120b", label = "GPT-OSS 120B" },
       { id = "Qwen/Qwen3.8-27B", label = "Qwen 3.8 27B" },
       { id = "moonshotai/Kimi-K3", label = "Kimi K3" },
       { id = "zai-org/GLM-5.3", label = "GLM 5.3" },
@@ -724,11 +842,11 @@ Settings.providers = {
     base_url = "https://api.z.ai/api/paas/v4/chat/completions",
     model = "glm-4.7-flash",
     models = {
-      -- Z.ai's free Flash tier (Oct 2026). These use the same key as the paid
-      -- Z.ai entry; glm-4.5-flash is being retired, so it is not the default.
+      -- Z.ai's free Flash tier (checked Dec 2026: all three still free).
+      -- These use the same key as the paid Z.ai entry.
       { id = "glm-4.7-flash", label = "GLM 4.7 Flash — free, the default" },
       { id = "glm-4.6v-flash", label = "GLM 4.6V Flash — free, vision" },
-      { id = "glm-4.5-flash", label = "GLM 4.5 Flash — free, retiring" },
+      { id = "glm-4.5-flash", label = "GLM 4.5 Flash — free, older" },
     },
     note = "Z.ai's free Flash models, on the same endpoint and key as the paid "
       .. "Z.ai entry. They are rate-limited but need no balance; the paid entry "
@@ -787,12 +905,16 @@ Settings.providers = {
     id = "ollama", label = "Ollama (your own machine)", key = "ollama", keyless = true,
     local_ = true,
     base_url = "http://localhost:11434/v1/chat/completions",
-    model = "qwen3.5:4b",
+    model = "qwen3.5:9b",
     models = {
-      -- Tags as Ollama's own library lists them today; `ollama pull <tag>`
-      -- installs whichever you pick.
+      -- Tags as Ollama's own library lists them (checked Dec 2026);
+      -- `ollama pull <tag>` installs whichever you pick. Qwen4's only tag
+      -- is a ~37 GB download, so it is listed, not the default.
+      { id = "qwen3.5:9b", label = "Qwen 3.5 9B — balanced, the default" },
       { id = "qwen3.5:4b", label = "Qwen 3.5 4B — small, general, fits a Pi" },
-      { id = "qwen3.5:9b", label = "Qwen 3.5 9B — better, needs RAM" },
+      { id = "gemma4:e4b", label = "Gemma 4 E4B — small, newer" },
+      { id = "qwen4:35b-a3b", label = "Qwen4 35B A3B — newest, needs a strong machine" },
+      { id = "qwen3.8:27b", label = "Qwen 3.8 27B — needs RAM" },
       { id = "qwen3.5:27b", label = "Qwen 3.5 27B — needs a strong machine" },
       { id = "gpt-oss:20b", label = "GPT-OSS 20B — OpenAI's open model" },
       { id = "gpt-oss:120b", label = "GPT-OSS 120B — needs a GPU box" },
@@ -1497,10 +1619,14 @@ local REASONING_EFFORT_RULES = {
     -- Responses API, which this provider uses). GPT-5.4 and GPT-5.2 go up to
     -- xhigh. Earlier GPT-5.x (5, 5.1, 5-mini) stop at high, so the generic
     -- ^gpt%-5 rule below stays low/medium/high.
+    { match = "^gpt%-6%.3%-astra", values = { low = true, medium = true, high = true, xhigh = true, max = true } },
+    { match = "^gpt%-6%.2%-sol", values = { low = true, medium = true, high = true, xhigh = true, max = true } },
+    { match = "^gpt%-6%.2%-astra", values = { low = true, medium = true, high = true, xhigh = true, max = true } },
+    { match = "^gpt%-6%.1%-terra", values = { none = true, low = true, medium = true, high = true, xhigh = true, max = true } },
+    { match = "^gpt%-6%-luna", values = { none = true, low = true, medium = true, high = true, xhigh = true, max = true } },
     { match = "^gpt%-6%.1%-sol", values = { none = true, low = true, medium = true, high = true, xhigh = true, max = true } },
     { match = "^gpt%-6%-astra", values = { none = true, low = true, medium = true, high = true, xhigh = true, max = true } },
     { match = "^gpt%-6%-sol", values = { none = true, low = true, medium = true, high = true, xhigh = true, max = true } },
-    { match = "^gpt%-6%-luna%-pro", values = { none = true, low = true, medium = true, high = true, xhigh = true, max = true } },
     { match = "^gpt%-5%.6", values = { none = true, low = true, medium = true, high = true, xhigh = true, max = true } },
     { match = "^gpt%-5%.4", values = { none = true, low = true, medium = true, high = true, xhigh = true } },
     { match = "^gpt%-5%.2", values = { none = true, low = true, medium = true, high = true, xhigh = true } },
@@ -1508,12 +1634,12 @@ local REASONING_EFFORT_RULES = {
     { match = "^o1", values = { low = true, medium = true, high = true } },
     { match = "^o3", values = { low = true, medium = true, high = true } },
     { match = "^o4", values = { low = true, medium = true, high = true } },
-    -- gpt-4o, gpt-4o-mini, gpt-6-luna and anything else unmatched: not
-    -- reasoning models, so deliberately no rule — effort stays unavailable.
+    -- Anything else unmatched gets deliberately no rule — effort stays
+    -- unavailable rather than risking a 400.
   },
   llm7 = {
     -- LLM7's reasoning-capable models accept an effort hint; plain chat ones
-    -- (gpt-oss:20b, codestral-latest, kimi-k3, ...) ignore unknown fields at
+    -- (gpt-oss:20b, gemma4:31b, kimi-k3, ...) ignore unknown fields at
     -- best and 400 at worst, so only known-reasoning ids are listed. The
     -- default/fast selectors route to a general model that reasons.
     { match = "^default$", values = { low = true, medium = true, high = true } },
@@ -1531,13 +1657,13 @@ local REASONING_EFFORT_RULES = {
     { match = "kimi%-k2", values = { low = true, medium = true, high = true } },
   },
   gemini = {
+    { match = "^gemini%-helium", values = { low = true, medium = true, high = true } },
     { match = "^gemini%-3", values = { low = true, medium = true, high = true } },
     { match = "^gemini%-4", values = { low = true, medium = true, high = true } },
   },
   deepseek = {
-    { match = "^deepseek%-reasoner$", values = { low = true, medium = true, high = true } },
-    { match = "^deepseek%-v4%.1%-flash$", values = { low = true, medium = true, high = true } },
-    { match = "^deepseek%-v4%-pro$", values = { low = true, medium = true, high = true } },
+    { match = "^deepseek%-flash$", values = { low = true, high = true, max = true } },
+    { match = "^deepseek%-v4%-pro$", values = { low = true, high = true, max = true } },
   },
   xai = {
     { match = "^grok%-4%.7$", values = { low = true, medium = true, high = true } },
@@ -1555,18 +1681,21 @@ local REASONING_EFFORT_RULES = {
     { match = "^qwen%-3%.8%-27b$", values = { none = true, low = true, medium = true, high = true } },
   },
   together = {
+    { match = "^zai%-org/GLM%-5%.3%-Flash$", values = { low = true, medium = true, high = true } },
+    { match = "^deepseek%-ai/DeepSeek%-V4%.1%-Flash", values = { low = true, medium = true, high = true } },
     { match = "^openai/gpt%-oss%-120b$", values = { low = true, medium = true, high = true } },
-    { match = "^Qwen/Qwen3%.8%-Flash$", values = { low = true, medium = true, high = true } },
-    { match = "^deepseek%-ai/DeepSeek%-V4%-Flash%-0731$", values = { low = true, medium = true, high = true } },
   },
   fireworks = {
     { match = "^accounts/fireworks/models/gpt%-oss%-120b$", values = { low = true, medium = true, high = true } },
-    { match = "^accounts/fireworks/models/deepseek%-v4p1%-flash$", values = { low = true, medium = true, high = true } },
+    { match = "^accounts/fireworks/models/glm%-5p3%-flash$", values = { low = true, medium = true, high = true } },
+    { match = "^accounts/fireworks/models/deepseek%-v4p1%-flash", values = { low = true, medium = true, high = true } },
   },
   freeinference = {
     { match = "^glm%-5%.1$", values = { low = true, high = true, max = true } },
   },
   ollama = {
+    { match = "^qwen4:", values = { low = true, medium = true, high = true } },
+    { match = "^qwen3%.8:", values = { low = true, medium = true, high = true } },
     { match = "^qwen3%.5:", values = { low = true, medium = true, high = true } },
     { match = "^gpt%-oss:", values = { low = true, medium = true, high = true } },
     { match = "^deepseek%-r1:", values = { low = true, medium = true, high = true } },

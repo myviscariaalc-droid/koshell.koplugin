@@ -1664,7 +1664,7 @@ Runner.test("the provider decides the endpoint and the key", function(t)
   Settings.set("provider", "deepseek")
   local current = Settings.values()
   t:eq(Settings.base_url(current), "https://api.deepseek.com/v1/chat/completions")
-  t:eq(Settings.model(current), "deepseek-chat")
+  t:eq(Settings.model(current), "deepseek-flash")
   t:eq(Settings.api_key(current), "", "no key anywhere yet")
   t:eq(Settings.is_configured(current), false, "no key means not configured")
   Settings.set("api_key", "test-key")
@@ -6100,10 +6100,10 @@ Runner.test("the new free providers are in the picker with current defaults", fu
       "huggingface", "gonka", "zai-free" }) do
     t:check(by_id[id] ~= nil, id .. " is offered")
   end
-  t:eq(by_id.opencode.model, "deepseek-v4.1-flash-free",
-    "OpenCode's retired grok-code-fast-1 default is gone")
-  t:eq(by_id.deepinfra.model, "openai/gpt-oss-120b",
-    "DeepInfra's retired Llama 3.3 default is gone")
+  t:eq(by_id.opencode.model, "claude-sonnet-5-5",
+    "OpenCode free models 403 outside its own client, so the default is paid")
+  t:eq(by_id.deepinfra.model, "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "DeepInfra defaults to the newest DeepSeek Flash")
   t:eq(by_id.cloudflare.requires_account_id, "cloudflare_account_id",
     "Cloudflare asks for its account id")
   t:eq(by_id["zai-free"].key, "zai", "the free Z.ai entry shares the paid key")
