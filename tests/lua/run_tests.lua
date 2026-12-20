@@ -333,6 +333,45 @@ Runner.test("remembering a command on the bridge never auto-approves it on the r
   t:check(back_on.remembered ~= true, "and does not leak back to the bridge")
 end)
 
+Runner.test("remembering a write does not approve different content or a delete", function(t)
+  local write = call("write_file", { path = "notes.txt", content = "one", mode = "overwrite" })
+  local remembered = { [Policy.fingerprint(write)] = true }
+  local same = Policy.evaluate(
+    call("write_file", { path = "notes.txt", content = "one", mode = "overwrite" }),
+    values(), remembered)
+  t:eq(same.remembered, true, "the identical write is remembered")
+  local different = Policy.evaluate(
+    call("write_file", { path = "notes.txt", content = "two", mode = "overwrite" }),
+    values(), remembered)
+  t:eq(different.needs_confirmation, true, "different content asks again")
+  local appended = Policy.evaluate(
+    call("write_file", { path = "notes.txt", content = "one", mode = "append" }),
+    values(), remembered)
+  t:eq(appended.needs_confirmation, true, "a different mode asks again")
+
+  -- Deletions are never remembered, even an identical one.
+  local delete = call("remove_path", { path = "old", recursive = false })
+  local remembered_delete = { [Policy.fingerprint(delete)] = true }
+  local again = Policy.evaluate(
+    call("remove_path", { path = "old", recursive = false }),
+    values({ allow_remove = true }), remembered_delete)
+  t:eq(again.needs_confirmation, true, "a delete always asks")
+  t:check(Policy.fingerprint(delete)
+    ~= Policy.fingerprint(call("remove_path", { path = "old", recursive = true })),
+    "recursive is part of a delete's identity")
+end)
+
+Runner.test("the legacy single API key never leaks to another provider", function(t)
+  local Settings = require("koshell.core.settings")
+  local v = values({ provider = "openai", api_key = "main-key",
+    api_keys = { deepseek = "deepseek-key" } })
+  t:eq(Settings.api_key_for(v, "openai"), "main-key")
+  t:eq(Settings.api_key_for(v, "deepseek"), "deepseek-key",
+    "the backup gets its own apikeys.lua key, not the main provider's")
+  t:eq(Settings.api_key_for(v, "groq"), "",
+    "and a provider with no key of its own gets nothing")
+end)
+
 Runner.test("summaries name the file or the command", function(t)
   t:contains(Policy.summary(call("write_file", { path = "main.lua", content = "x" })), "main.lua")
   t:contains(Policy.summary(call("edit_file", { path = "main.lua", find = "a" })), "main.lua")
@@ -3670,6 +3709,65 @@ Runner.test("a Responses answer becomes the shape the loop reads", function(t)
 
   local text_only = Llm.responses_message_of({ output_text = "hello" })
   t:eq(text_only.content, "hello", "output_text is used when there is no output list")
+end)
+
+Runner.test("Perplexity asks for its built-in web search on agent rounds only", function(t)
+  local Llm = require("koshell.api.llm")
+  local Settings = require("koshell.core.settings")
+  local Tools = require("koshell.agent.tools")
+  local v = values({ provider = "perplexity", model = "", base_url = "" })
+  local provider = Settings.provider(v)
+  t:eq(provider.responses_api, true, "the Agent API is Responses-shaped")
+  t:eq(provider.builtin_web_search, true)
+  t:eq(provider.no_tools, true, "chat only: no KOShell tools")
+  t:eq(Settings.model(v), "perplexity/sonar")
+  t:eq(Settings.base_url(v), "https://api.perplexity.ai/v1/responses")
+  t:eq(#Tools.for_api(v), 0, "a no_tools provider is offered no function tools")
+
+  -- A normal agent round (empty tool table) gets the built-in search.
+  local body = Llm.build_responses_body(v, {
+    { role = "system", content = "be brief" },
+    { role = "user", content = "what changed?" },
+  }, {})
+  t:eq(body.model, "perplexity/sonar")
+  t:eq(#body.tools, 1)
+  t:eq(body.tools[1].type, "web_search")
+  t:eq(body.tools[1].search_type, "fast")
+  t:eq(body.max_steps, 3, "room for a follow-up search")
+  t:eq(body.parallel_tool_calls, nil, "not in the Agent API schema")
+  t:contains(body.instructions, "cite your sources inline")
+
+  -- Titles and the final answer-only round pass tools=nil: no search spent.
+  local title = Llm.build_responses_body(v, { { role = "user", content = "title" } }, nil)
+  t:eq(title.tools, nil, "no web search for a title")
+  t:eq(title.max_steps, nil)
+
+  -- Saved legacy Sonar settings are remapped to the Agent API.
+  local legacy = values({ provider = "perplexity", model = "sonar-pro",
+    base_url = "https://api.perplexity.ai/chat/completions" })
+  t:eq(Settings.model(legacy), "perplexity/sonar", "legacy model remapped")
+  t:eq(Settings.base_url(legacy), "https://api.perplexity.ai/v1/responses",
+    "legacy endpoint remapped")
+end)
+
+Runner.test("Perplexity search results become a Sources list", function(t)
+  local Llm = require("koshell.api.llm")
+  local message = Llm.responses_message_of({
+    status = "completed",
+    output = {
+      { type = "search_results", results = {
+        { id = 1, url = "https://example.com/a", title = "First" },
+        { id = 2, url = "https://example.com/b", title = "Second" },
+        { id = 3, url = "https://example.com/a", title = "Duplicate" },
+      } },
+      { type = "message", content = { { type = "output_text", text = "Answer [1][2]." } } },
+    },
+  })
+  t:contains(message.content, "Answer [1][2].")
+  t:contains(message.content, "Sources:")
+  t:contains(message.content, "[1] First — https://example.com/a")
+  t:contains(message.content, "[2] Second — https://example.com/b")
+  t:eq(message.content:find("Duplicate", 1, true), nil, "duplicates are dropped")
 end)
 
 Runner.test("tools are converted to the Responses shape", function(t)

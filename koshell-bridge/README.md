@@ -105,7 +105,7 @@ Session data stays on the bridge until you delete the corresponding session.
 ## Web search
 
 The shipped policy leaves the computer's search backend disabled. Choose one
-under **KOShell → Settings → Web search**, or set `search.provider` in the
+under **KOShell → Menu → Settings → Web search**, or set `search.provider` in the
 bridge policy. The bridge supports SearXNG, Tavily, Brave, Serper, Exa,
 Firecrawl, and DuckDuckGo. SearXNG needs `search.searxng_url` and JSON results
 enabled. DuckDuckGo uses its public HTML interface. The other providers take

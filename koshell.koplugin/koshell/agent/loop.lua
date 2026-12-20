@@ -788,7 +788,9 @@ function Loop:_tools_for_round()
   end
   -- A configured bridge can answer Automatic search; reader-side web lookups
   -- remain available when commands are local or the bridge cannot be reached.
-  return self.tools.for_api(self.values,
+  -- The AI values, not the reader's: after a fallback the backup provider
+  -- decides what may be offered (a chat-only backup gets no tools).
+  return self.tools.for_api(self:_ai_values(),
     self.policy_data and self.policy_data.search or nil,
     { bridge_down = self.bridge_down })
 end

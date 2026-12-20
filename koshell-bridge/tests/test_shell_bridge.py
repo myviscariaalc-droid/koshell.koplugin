@@ -302,6 +302,36 @@ class ConfigTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 bridge.load_config(str(path))
 
+    def test_quoted_false_flags_are_refused_not_enabled(self):
+        # bool("false") is True: a quoted flag must never switch sudo,
+        # unrestricted mode or private fetching on.
+        for flag in ("allow_sudo", "allow_unrestricted", "fetch_allow_private"):
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "policy.json"
+                path.write_text(json.dumps({flag: "false", "cwd": directory}),
+                                encoding="utf-8")
+                with self.assertRaises(SystemExit, msg=flag):
+                    bridge.load_config(str(path))
+
+    def test_bad_policy_shapes_are_refused_at_load(self):
+        for payload in ({"allowed_dirs": "/tmp"},
+                        {"deny": ["[unclosed"]},
+                        {"env": ["TZ=UTC"]}):
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "policy.json"
+                payload = dict(payload, cwd=directory)
+                path.write_text(json.dumps(payload), encoding="utf-8")
+                with self.assertRaises(SystemExit, msg=str(payload)):
+                    bridge.load_config(str(path))
+
+    def test_a_nonsense_policy_timeout_falls_back_to_the_default(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "policy.json"
+            path.write_text(json.dumps({"timeout": "abc", "cwd": directory}),
+                            encoding="utf-8")
+            cfg = bridge.load_config(str(path))
+            self.assertEqual(cfg["timeout"], bridge.DEFAULT_TIMEOUT)
+
     def test_cwd_is_added_to_allowed_dirs(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "policy.json"
@@ -590,9 +620,7 @@ class ApiTests(HttpMixin, unittest.TestCase):
         self.assertTrue(all("time" in entry for entry in lines))
 
     def test_commands_may_run_concurrently(self):
-        # The cap was removed on purpose: the same command may be started any
-        # number of times, in parallel. The OS and each command's own timeout
-        # are the only limits.
+        # Commands run in parallel up to max_concurrent_jobs (4 by default).
         with running_bridge(timeout=30) as port:
             self.port = port
             busy = self.run_command("sleep 5")

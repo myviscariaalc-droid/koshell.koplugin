@@ -40,7 +40,7 @@ Http.CONNECT_TIMEOUT = 15
 -- only briefly, so the next retry gets a real answer from the network.
 Http.PROBE_CACHE_SECONDS = 15
 Http.PROBE_FAILURE_SECONDS = 2
-Http.USER_AGENT = "KOShell/1.0 (KOReader)"
+Http.USER_AGENT = "KOShell/1.12.0 (KOReader)"
 -- A response body is never kept past this. The bridge already caps tool
 -- outputs (64k/stream) and file reads (512k), but fetch_page allows 2MB and
 -- an AI provider can stream back a huge reasoning dump; without a cap the

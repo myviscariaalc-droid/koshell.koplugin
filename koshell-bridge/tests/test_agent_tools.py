@@ -16,6 +16,7 @@ import os
 import sys
 import tempfile
 import threading
+import unittest.mock
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -216,6 +217,26 @@ class ListTests(ToolTestCase):
         self.assertNotIn(".hidden", names)
         hidden = tools.list_directory(self.cfg, ".", show_hidden=True)["entries"]
         self.assertIn(".hidden", [entry["name"] for entry in hidden])
+
+    def test_denied_and_escaping_entries_are_not_listed_or_searched(self):
+        write(self.dir, "private-notes/secret.txt", "needle")
+        write(self.dir, "open.txt", "needle")
+        outside = tempfile.mkdtemp()
+        try:
+            write(outside, "escaped.txt", "needle")
+            os.symlink(outside, os.path.join(self.dir, "escape"))
+            self.cfg["deny"] = ["private-notes"]
+            names = [entry["name"] for entry in
+                     tools.list_directory(self.cfg, ".", recursive=True)["entries"]]
+            self.assertNotIn("private-notes", names)
+            self.assertNotIn("secret.txt", names)
+            self.assertNotIn("escape", names)
+            self.assertNotIn("escaped.txt", names)
+            hits = tools.search_files(self.cfg, "needle")["hits"]
+            self.assertEqual([hit["path"] for hit in hits], ["open.txt"])
+        finally:
+            os.remove(os.path.join(outside, "escaped.txt"))
+            os.rmdir(outside)
 
     def test_listing_a_file_is_refused(self):
         write(self.dir, "a.txt", "x")
@@ -422,11 +443,13 @@ class _Handler(BaseHTTPRequestHandler):
         if route is None:
             self.send_error(404, "no route")
             return
-        body, content_type, status = route
+        body, content_type, status = route[:3]
         if isinstance(body, str):
             body = body.encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", content_type)
+        for name, value in (route[3] if len(route) > 3 else {}).items():
+            self.send_header(name, value)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -564,6 +587,20 @@ class FetchTests(WebTestCase):
         self.assertIn("own network", message)
         self.assertIn("fetch_allow_private", message)
 
+    def test_a_redirect_to_a_private_address_is_refused(self):
+        # The first hop looks public (stubbed), the redirect lands on
+        # localhost: checking only the first URL would fetch it.
+        base = self.serve({
+            "/redir": ("", "text/html", 302,
+                       {"Location": "http://localhost/secret"}),
+            "/secret": ("secret", "text/plain", 200),
+        })
+        with unittest.mock.patch.object(
+                tools, "is_private_address",
+                side_effect=lambda host: host == "localhost"):
+            message = self.refusal(tools.fetch_url, base + "/redir")
+        self.assertIn("own network", message)
+
     def test_only_http_urls_are_fetched(self):
         self.allow_private()
         self.assertIn("only http and https", self.refusal(tools.fetch_url, "file:///etc/passwd"))
@@ -592,7 +629,18 @@ class FetchTests(WebTestCase):
         for host in ["localhost", "127.0.0.1", "10.0.0.5", "192.168.1.10",
                      "172.16.4.4", "169.254.1.1", "::1"]:
             self.assertTrue(tools.is_private_address(host), host)
-        self.assertFalse(tools.is_private_address("example.com"))
+        # A public name is judged by what it resolves to, so stub DNS:
+        # the real answer depends on the network running the test (some
+        # resolvers map every name into a private proxy range).
+        public = [(2, 1, 6, "", ("93.184.216.34", 0))]
+        with unittest.mock.patch.object(tools.socket, "getaddrinfo",
+                                        return_value=public):
+            self.assertFalse(tools.is_private_address("example.com"))
+        rebinding = [(2, 1, 6, "", ("93.184.216.34", 0)),
+                     (2, 1, 6, "", ("192.168.1.10", 0))]
+        with unittest.mock.patch.object(tools.socket, "getaddrinfo",
+                                        return_value=rebinding):
+            self.assertTrue(tools.is_private_address("example.com"))
 
 
 if __name__ == "__main__":

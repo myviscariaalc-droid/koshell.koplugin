@@ -363,12 +363,18 @@ function DeviceExec.start(values, options, on_started)
     last_prune = now
   end
 
-  local id = DeviceExec.JOB_PREFIX .. tostring(now)
-    .. "-" .. tostring(math.random(100000, 999999))
-  local dir = DeviceExec.jobs_dir .. "/" .. tostring(id):gsub(":", "-")
   if not exists(DeviceExec.jobs_dir) then lfs.mkdir(DeviceExec.jobs_dir) end
-  lfs.mkdir(dir)
-  if not exists(dir) then
+  -- A colliding id would share another job's files; keep drawing until
+  -- mkdir actually creates a fresh folder.
+  local id, dir
+  for _ = 1, 20 do
+    id = DeviceExec.JOB_PREFIX .. tostring(now)
+      .. "-" .. tostring(math.random(100000, 999999))
+    dir = DeviceExec.jobs_dir .. "/" .. tostring(id):gsub(":", "-")
+    if lfs.mkdir(dir) then break end
+    id, dir = nil, nil
+  end
+  if not dir or not exists(dir) then
     on_started(false, nil, "could not create the device job folder")
     return function() end
   end

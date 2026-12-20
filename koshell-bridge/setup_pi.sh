@@ -120,8 +120,11 @@ lines = defaults.read_text(encoding="utf-8").splitlines() if defaults.exists() e
 values = {
     "KOSHELL_HOST": (host, "127.0.0.1"),
     "KOSHELL_PORT": (port, "8788"),
-    "KOSHELL_CONFIG": ("", policy),
-    "KOSHELL_TOKEN_FILE": ("", token),
+    # Config/token paths are derived from the selected user, so they are
+    # always rewritten: preserving a previous user's paths would run the
+    # new unit against the old account's policy and token.
+    "KOSHELL_CONFIG": (policy, policy),
+    "KOSHELL_TOKEN_FILE": (token, token),
 }
 for name, (override, fallback) in values.items():
     matches = [i for i, line in enumerate(lines) if line.strip().startswith(name + "=")]

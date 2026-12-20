@@ -273,8 +273,8 @@ function Connection._check_endpoint(values, parsed, http, schedule, on_done)
         status = status,
         warning = "the chat endpoint answered HTTP 404 to a GET. If the first "
           .. "message fails with \"not found\", the Endpoint in AI settings is "
-          .. "wrong: it should end in /chat/completions (or /responses for the "
-          .. "ChatGPT plan)",
+          .. "wrong: it should end in /chat/completions (or /responses for "
+          .. "OpenAI, the ChatGPT plan and Perplexity)",
       })
       return
     elseif status >= 500 then

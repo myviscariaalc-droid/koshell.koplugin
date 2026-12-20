@@ -153,6 +153,13 @@ end
 --- `values` are the reader's settings (the switches), `health` and `policy` are
 --- the bridge's answers (nil when it cannot be reached).
 function Prompt.system(values, health, policy, session_note, work_log)
+  local provider = Settings.provider(values)
+  if provider.no_tools then
+    local search = provider.builtin_web_search
+      and " Your answers can be grounded in your built-in web search; cite sources inline."
+      or ""
+    return table.concat({ "You are KOShell, a reading assistant in KOReader. Answer in the reader's language." .. search .. " You have no shell or file tools in this conversation.", session_note or "", work_log or "" }, "\n\n")
+  end
   if Settings.run_target(values) == "chat" then
     return table.concat({ "You are KOShell, a reading assistant in KOReader. Answer in the reader's language. You may use available web tools. Shell and file access are off.", session_note or "", work_log or "" }, "\n\n")
   end

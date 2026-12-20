@@ -7,10 +7,10 @@
 -- The layout is the same as koassistant's apikeys.lua, so one file can serve
 -- both plugins: an unknown field here is simply ignored.
 --
--- Only OpenAI-compatible providers are used: OpenAI, LLM7, Ollama,
--- LM Studio, DeepSeek, Gemini, Groq, Mistral, xAI, OpenRouter, Together and
--- anything else that speaks /chat/completions with tools. Anthropic's own API
--- is a different protocol; reach Claude through OpenRouter or a proxy instead.
+-- One field per provider key, named as in AI settings. Anthropic's own API
+-- is a different protocol; Claude is reached through OpenRouter, so the
+-- openrouter key below covers it. The ChatGPT plan (codex) signs in on the
+-- device instead of using a key here.
 
 return {
   -- OpenAI (platform.openai.com/api-keys)
@@ -53,6 +53,27 @@ return {
   -- Together AI (api.together.xyz)
   together = "YOUR_TOGETHER_API_KEY",
 
+  -- Cohere, Cerebras, Fireworks, SambaNova, Nebius, Novita, DeepInfra,
+  -- NVIDIA NIM, Moonshot (Kimi), Qwen (DashScope), Vercel AI Gateway,
+  -- Perplexity (Agent API), cheapllm.shop and Zro by MoonMath.
+  cohere = "YOUR_COHERE_API_KEY",
+  cerebras = "YOUR_CEREBRAS_API_KEY",
+  fireworks = "YOUR_FIREWORKS_API_KEY",
+  sambanova = "YOUR_SAMBANOVA_API_KEY",
+  nebius = "YOUR_NEBIUS_API_KEY",
+  novita = "YOUR_NOVITA_API_KEY",
+  deepinfra = "YOUR_DEEPINFRA_API_KEY",
+  nvidia = "YOUR_NVIDIA_API_KEY",
+  moonshot = "YOUR_MOONSHOT_API_KEY",
+  qwen = "YOUR_QWEN_API_KEY",
+  vercel = "YOUR_VERCEL_AI_GATEWAY_KEY",
+  perplexity = "YOUR_PERPLEXITY_API_KEY",
+  cheapllm = "YOUR_CHEAPLLM_API_KEY",
+  zro = "YOUR_ZRO_API_KEY",
+
+  -- Pollinations needs no key; leave empty.
+  pollinations = "",
+
   -- OVHcloud AI Endpoints and Kilo Code need no key for their free routes;
   -- leave them empty. Their paid/higher-limit tokens can still go here.
   ovh = "",
@@ -75,7 +96,7 @@ return {
   -- GLM Flash models.
   zai = "YOUR_ZAI_KEY",
 
-  -- OpenCode Zen (opencode.ai) and Free Inference (freeinference.org).
+  -- OpenCode Console (opencode.ai) and Free Inference (freeinference.org).
   opencode = "YOUR_OPENCODE_KEY",
   freeinference = "YOUR_FREEINFERENCE_KEY",
 

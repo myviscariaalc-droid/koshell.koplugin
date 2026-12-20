@@ -221,10 +221,22 @@ function Policy.fingerprint(call)
   if call.name == "run_shell" then
     local target = tostring(args.target or "bridge")
     return "run_shell[" .. target .. "]:" .. normalise(args.command)
-  elseif call.name == "remove_path" or call.name == "make_directory" then
-    return call.name .. ":" .. tostring(args.path)
   end
-  return call.name .. ":" .. tostring(args.path or args.query or args.url or "")
+  -- Every argument that changes what the call does is part of its identity,
+  -- length-prefixed so fields cannot blur into each other: approving one
+  -- write to a path must not approve different content to the same path,
+  -- and approving a plain delete must not approve a recursive one.
+  local fields = { "path", "mode", "content", "find", "replace",
+    "replace_all", "recursive", "query", "url", "pattern", "regex",
+    "case_sensitive", "file_glob", "provider", "max_results", "max_chars" }
+  local parts = { call.name }
+  for _, field in ipairs(fields) do
+    if args[field] ~= nil then
+      local value = tostring(args[field])
+      parts[#parts + 1] = field .. "=" .. #value .. ":" .. value
+    end
+  end
+  return table.concat(parts, "\n")
 end
 
 --- The whole decision for one tool call.
@@ -399,7 +411,10 @@ function Policy.evaluate(call, values, remembered)
     decision.needs_confirmation = values.confirm_reads and true or false
   end
 
-  if decision.needs_confirmation and remembered and remembered[Policy.fingerprint(call)] then
+  -- Deletions are never remembered: "always" on one delete must not turn
+  -- into standing permission to delete, however identical it looks.
+  if decision.needs_confirmation and decision.category ~= "destructive"
+      and remembered and remembered[Policy.fingerprint(call)] then
     decision.needs_confirmation = false
     decision.remembered = true
   end

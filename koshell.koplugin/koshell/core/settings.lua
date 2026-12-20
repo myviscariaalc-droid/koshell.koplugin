@@ -22,10 +22,10 @@ local Settings = {}
 Settings.KEY = "koshell"
 
 --- Providers, all of them OpenAI-compatible (that is why one implementation
---- covers them all). Every base_url below was checked to exist: an
---- unauthenticated request has to come back as 401/403/405 (the path is real
---- and wants a key) and never as 404 (the path is wrong). See
---- tests/check_providers.py, which re-checks them all.
+--- covers them all: chat/completions for most, the Responses shape for the
+--- entries flagged responses_api). Every base_url below was checked to exist:
+--- an unauthenticated request has to come back as 401/403/405 (the path is
+--- real and wants a key) and never as 404 (the path is wrong).
 ---
 --- "models" is a shortlist with labels, not the whole catalogue: model names
 --- turn over fast, so AI settings has a "Fetch the current list" button that
@@ -37,7 +37,12 @@ Settings.KEY = "koshell"
 ---   keyless  - no API key needed (a local server, or a free endpoint)
 ---   local    - runs on your own machine (so the endpoint is http, not https)
 ---   no_tools - the provider cannot call tools, so KOShell can only chat with
----              it and never run anything. Warned about when selected.
+---              it and never run anything. Warned about when selected, and
+---              Tools.for_api offers it no tools at all.
+---   builtin_web_search - the provider runs its own web search server-side
+---              (Perplexity's Agent API); llm.lua asks for it on agent rounds.
+---   responses_api - the provider speaks OpenAI's Responses shape instead of
+---              chat/completions (OpenAI, the ChatGPT plan, Perplexity).
 ---   requires_account_id - the provider needs a second credential in its URL
 ---              (Cloudflare Workers AI). The value names the settings field;
 ---              {account_id} in base_url is replaced with it.
@@ -523,24 +528,28 @@ Settings.providers = {
       .. "inference credits; the key starts with \"nvapi-\".",
   },
   {
-    id = "perplexity", label = "Perplexity (chat only — no tools)", key = "perplexity",
-    base_url = "https://api.perplexity.ai/chat/completions",
-    model = "sonar",
+    id = "perplexity", label = "Perplexity (web-grounded chat — no tools)", key = "perplexity",
+    -- The Agent API (checked Dec 2026): Responses-shaped, so it rides the
+    -- same path as OpenAI. /v1/responses is Perplexity's accepted alias for
+    -- /v1/agent, and using it keeps Fetch working (strip /responses, GET
+    -- /v1/models). Sonar Chat Completions ended 2026-09-27; the legacy ids
+    -- (sonar, sonar-pro, sonar-reasoning) now answer 400 and are remapped
+    -- in Settings.model / Settings.base_url below.
+    base_url = "https://api.perplexity.ai/v1/responses",
+    model = "perplexity/sonar",
+    responses_api = true,
+    builtin_web_search = true,
     models = {
-      -- Perplexity ended Sonar Chat Completions on 2026-09-27; these are
-      -- legacy ids. The current Agent API takes model "perplexity/sonar"
-      -- plus a web_search tool, or an effort level instead of a model --
-      -- a different request shape than this provider sends, so this entry
-      -- needs plugin work before it works again (checked Dec 2026).
-      { id = "sonar", label = "Sonar — legacy id, chat API ended Sep 2026" },
-      { id = "sonar-pro", label = "Sonar Pro — legacy id" },
-      { id = "sonar-reasoning", label = "Sonar Reasoning — legacy id" },
+      { id = "perplexity/sonar", label = "Sonar — web-grounded, the default" },
+      { id = "perplexity/hydra-1-flash", label = "Hydra 1 Flash — cheaper" },
+      { id = "openai/gpt-6-luna", label = "GPT-6 Luna (third-party, via Perplexity)" },
     },
     no_tools = true,
-    note = "Perplexity ended the Sonar chat-completions API in Sep 2026 and "
-      .. "moved to an Agent API with a different request shape, which KOShell "
-      .. "does not speak yet -- expect this provider to fail until that is "
-      .. "added. It never took tool calls, so it could only answer questions.",
+    note = "Perplexity's Agent API: answers are grounded in a web search "
+      .. "Perplexity runs itself, with sources listed under the answer. "
+      .. "It cannot call KOShell's tools, so it can only answer questions. "
+      .. "Pay-as-you-go credits; each search is billed per use on top of "
+      .. "the model tokens. Fetch shows the full Agent catalogue.",
   },
   {
     id = "moonshot", label = "Moonshot (Kimi)", key = "moonshot",
@@ -1587,6 +1596,12 @@ function Settings.base_url(values)
   else
     url = Settings.provider(values).base_url or ""
   end
+  -- A saved Perplexity endpoint from before the Agent API move points at
+  -- the ended Sonar chat API; send those readers to the current one.
+  if values.provider == "perplexity"
+      and url == "https://api.perplexity.ai/chat/completions" then
+    url = Settings.provider(values).base_url
+  end
   if type(url) == "string" and url:find("{account_id}", 1, true) then
     local account = Util.trim(tostring(values.cloudflare_account_id or ""))
     if account ~= "" then
@@ -1597,7 +1612,16 @@ function Settings.base_url(values)
 end
 
 function Settings.model(values)
-  if not Util.is_empty(values.model) then return values.model end
+  if not Util.is_empty(values.model) then
+    -- Legacy Sonar ids answer 400 on the Agent API; a saved one means the
+    -- reader picked Perplexity before the move and wants its successor.
+    if values.provider == "perplexity"
+        and (values.model == "sonar" or values.model == "sonar-pro"
+          or values.model == "sonar-reasoning") then
+      return "perplexity/sonar"
+    end
+    return values.model
+  end
   return Settings.provider(values).model or ""
 end
 
@@ -1645,8 +1669,8 @@ local REASONING_EFFORT_RULES = {
     { match = "^default$", values = { low = true, medium = true, high = true } },
     { match = "^fast$", values = { low = true, medium = true, high = true } },
     { match = "^pro$", values = { low = true, medium = true, high = true } },
-    { match = "GLM%-5", values = { low = true, medium = true, high = true } },
-    { match = "DeepSeek", values = { low = true, medium = true, high = true } },
+    { match = "glm%-5", values = { low = true, medium = true, high = true } },
+    { match = "deepseek", values = { low = true, medium = true, high = true } },
     { match = "minimax", values = { low = true, medium = true, high = true } },
     { match = "nemotron", values = { low = true, medium = true, high = true } },
     { match = "gpt%-5%.6", values = { none = true, low = true, medium = true, high = true, xhigh = true } },
@@ -1741,7 +1765,12 @@ function Settings.api_key_for(values, provider_id)
   if type(saved) == "string" and not Util.is_empty(saved) then
     return Util.trim(saved)
   end
-  if not Util.is_empty(values.api_key) then return Util.trim(values.api_key) end
+  -- The legacy single key belongs to the chosen provider only: handing it
+  -- to the backup (or any other provider) would send one service's key to
+  -- another and shadow that provider's own apikeys.lua entry.
+  if pid == values.provider and not Util.is_empty(values.api_key) then
+    return Util.trim(values.api_key)
+  end
   local field = provider.key or pid
   local key = (values.api_keys or {})[field]
   if type(key) == "table" then

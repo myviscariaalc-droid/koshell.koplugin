@@ -1,6 +1,7 @@
 --[[--
 The AI side of KOShell: an OpenAI-compatible /chat/completions call with tools,
-plus OpenAI's /responses shape for the ChatGPT-plan (OAuth token) option.
+plus the /responses shape for OpenAI, the ChatGPT plan (OAuth token) and
+Perplexity's Agent API (which adds its own server-side web search).
 
 OpenAI, Ollama, LM Studio, DeepSeek, Gemini, Groq, Mistral, xAI, OpenRouter,
 Together, LLM7, ClinePass and opencode all speak chat/completions, so one
@@ -8,9 +9,9 @@ implementation covers them. Anthropic's own API is a different protocol and is
 not implemented here; use OpenRouter, ClinePass or a proxy that speaks OpenAI's
 format.
 
-The ChatGPT-plan entry is different: a pasted OAuth access token against
-/api.openai.com/v1/responses. It is experimental (tokens expire, the shape is
-narrower), so it translates responses back into the same
+The ChatGPT-plan entry signs in with a device code (api/codex.lua) against
+chatgpt.com's Codex backend; OpenAI and Perplexity use API keys on their
+Responses endpoints. All three translate responses back into the same
 {content, reasoning, tool_calls} the loop already reads.
 
 Two things are deliberately careful:
@@ -333,10 +334,16 @@ function Llm.build_responses_body(values, messages, tools)
           input[#input + 1] = { role = role, content = content }
         end
         for _, call in ipairs(Llm.wire_tool_calls(message.tool_calls)) do
-          input[#input + 1] = {
+          local row = {
             type = "function_call", call_id = call.id,
             name = call["function"].name, arguments = call["function"].arguments,
           }
+          -- Some Responses providers (Perplexity among them) refuse a
+          -- replayed function_call without the signature they issued.
+          if call.thought_signature ~= nil then
+            row.thought_signature = call.thought_signature
+          end
+          input[#input + 1] = row
         end
       end
     end
@@ -345,9 +352,29 @@ function Llm.build_responses_body(values, messages, tools)
     model = Settings.model(values),
     input = #input > 0 and input or "",
   }
+  -- The Temperature setting applies here too, except on the ChatGPT-plan
+  -- backend, whose accepted fields are narrower and unverified for it.
+  if not Settings.provider(values).device_login then
+    body.temperature = tonumber(values.temperature) or 0.2
+  end
   if #instructions > 0 then body.instructions = table.concat(instructions, "\n\n") end
   local effort = Settings.reasoning_effort(values)
   if effort then body.reasoning = { effort = effort } end
+  local provider = Settings.provider(values)
+  if provider.builtin_web_search and tools ~= nil then
+    -- Perplexity's Agent API only grounds an answer when asked: the
+    -- built-in web_search tool runs server-side and its results come back
+    -- as search_results items (parsed into a Sources list below).
+    -- tools == nil is a title request or the final answer-only round:
+    -- neither should spend a search. An empty table is a normal agent
+    -- round for a no_tools provider, and does get the search.
+    body.tools = { { type = "web_search", search_type = "fast", max_results = 10 } }
+    -- Direct-model requests default to one step; allow a follow-up search.
+    body.max_steps = 3
+    local cite = "When you use web search results, cite your sources inline "
+      .. "using bracketed markers like [1][2], matching the search result ids."
+    body.instructions = body.instructions and (body.instructions .. "\n\n" .. cite) or cite
+  end
   if tools and #tools > 0 then
     local converted = {}
     for _, spec in ipairs(tools) do
@@ -363,8 +390,16 @@ function Llm.build_responses_body(values, messages, tools)
       end
     end
     if #converted > 0 then
-      body.tools = converted
-      body.parallel_tool_calls = values.parallel_tool_calls == true
+      if body.tools then
+        for _, spec in ipairs(converted) do body.tools[#body.tools + 1] = spec end
+      else
+        body.tools = converted
+      end
+      -- parallel_tool_calls is not in Perplexity's Agent API schema; only
+      -- send it to providers known to accept it.
+      if not provider.builtin_web_search then
+        body.parallel_tool_calls = values.parallel_tool_calls == true
+      end
       body.tool_choice = "auto"
       if values.repair_shell_arguments then
         for _, fn in ipairs(converted) do
@@ -463,7 +498,8 @@ function Llm.responses_message_of(decoded)
   if type(decoded) ~= "table" then
     return { content = "", reasoning = "", tool_calls = {}, raw = decoded }
   end
-  local texts, reasonings, raw_calls = {}, {}, {}
+  local texts, reasonings, raw_calls, sources = {}, {}, {}, {}
+  local seen_source = {}
   local output = decoded.output
   if type(output) ~= "table" then output = decoded.response end
   if type(output) == "table" and type(output.output) == "table" then output = output.output end
@@ -490,13 +526,34 @@ function Llm.responses_message_of(decoded)
           end
         elseif kind == "function_call" or kind == "tool_call" then
           raw_calls[#raw_calls + 1] = item
+        elseif kind == "search_results" then
+          -- Perplexity's built-in search returns its hits as their own
+          -- output item; they become the Sources list under the answer.
+          for _, result in ipairs(type(item.results) == "table" and item.results or {}) do
+            if type(result) == "table" and type(result.url) == "string"
+                and result.url ~= "" and not seen_source[result.url]
+                and #sources < 10 then
+              seen_source[result.url] = true
+              sources[#sources + 1] = result
+            end
+          end
         end
       end
     end
   end
   if #texts == 0 and type(decoded.output_text) == "string" then texts[1] = decoded.output_text end
+  local content = table.concat(texts, "\n\n")
+  if #sources > 0 and content ~= "" then
+    local lines = { content, "", "Sources:" }
+    for index, result in ipairs(sources) do
+      local title = Util.one_line(tostring(result.title or result.url), 120)
+      lines[#lines + 1] = "[" .. tostring(result.id or index) .. "] "
+        .. title .. " — " .. result.url
+    end
+    content = table.concat(lines, "\n")
+  end
   return {
-    content = table.concat(texts, "\n\n"),
+    content = content,
     reasoning = cap_reasoning(table.concat(reasonings, "\n\n")),
     tool_calls = Llm.tool_calls_of({ tool_calls = raw_calls }),
     raw = decoded,
@@ -752,7 +809,7 @@ function Llm.chat_responses(values, messages, tools, on_done, schedule)
             .. tostring(refresh_err) .. ")")
         end, schedule) end)
       end
-      if status == 401 or status == 403 then
+      if (status == 401 or status == 403) and provider.device_login then
         done(false, nil, "the ChatGPT sign-in was refused (HTTP " .. tostring(status)
           .. "): sign in again from AI settings")
         return
@@ -762,6 +819,14 @@ function Llm.chat_responses(values, messages, tools, on_done, schedule)
         return
       end
       local message = Llm.responses_message_of(decoded)
+      if (decoded.status == "failed" or decoded.status == "incomplete")
+          and Util.is_empty(message.content) and #message.tool_calls == 0 then
+        local reported = decoded.error
+        if type(reported) == "table" then reported = reported.message end
+        done(false, nil, "the AI service could not finish its answer"
+          .. (reported and (": " .. tostring(reported)) or ""))
+        return
+      end
       if Util.is_empty(message.content) and #message.tool_calls == 0 then
         done(false, nil, "the AI service sent an empty Responses answer"
           .. " (its output had no text or tool calls)")

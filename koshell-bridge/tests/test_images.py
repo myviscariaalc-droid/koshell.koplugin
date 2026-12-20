@@ -1,5 +1,4 @@
 """Image and history regressions that do not require network sockets."""
-import base64
 from pathlib import Path
 import sys
 import tempfile

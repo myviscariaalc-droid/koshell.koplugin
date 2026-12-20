@@ -119,7 +119,7 @@ function Navigation.items(plugin)
     {
       text = _("Web search settings"),
       help_text = _("Choose the backend (SearXNG, Tavily, Brave, Serper, Exa, "
-        .. "DuckDuckGo) and type its key here; the machine keeps the key."),
+        .. "Firecrawl, DuckDuckGo) and type its key here; the machine keeps the key."),
       callback = function() plugin:show_web_search_settings() end,
     },
     {

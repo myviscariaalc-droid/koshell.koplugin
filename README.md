@@ -4,7 +4,7 @@
 
 **An e-ink AI workspace for KOReader with saved chats, web search, and an optional bridge for running approved commands and transferring files.**
 
-[Download the reader plugin](https://github.com/myviscariaalc-droid/koshell.koplugin/releases/download/v1.11.0-rc.1/koshell-koplugin-v1.11.0.zip) · [Optional computer bridge](https://github.com/myviscariaalc-droid/koshell.koplugin/releases/download/v1.11.0-rc.1/koshell-bridge-v1.11.0.zip) · [Install](#install) · [Connect the bridge](#connect-the-bridge) · [Screenshots](#screenshots) · [Changelog](CHANGELOG.md)
+[Download the reader plugin](https://github.com/myviscariaalc-droid/koshell.koplugin/releases/download/v1.12.0-rc.1/koshell-koplugin-v1.12.0.zip) · [Optional computer bridge](https://github.com/myviscariaalc-droid/koshell.koplugin/releases/download/v1.12.0-rc.1/koshell-bridge-v1.12.0.zip) · [Install](#install) · [Connect the bridge](#connect-the-bridge) · [Screenshots](#screenshots) · [Changelog](CHANGELOG.md)
 
 Chat with a hosted or self-hosted model, pick up earlier conversations, and look up information from your reader. Connect a Raspberry Pi or another computer you control to review shell commands, follow their output, and download files through the same interface. Use that workspace to work on notes, scripts, or KOReader plugins.
 
@@ -12,7 +12,7 @@ Chat with a hosted or self-hosted model, pick up earlier conversations, and look
 
 Select a passage and tap **Ask KOShell about this**. Choose **Explain**, **Explain without spoilers**, **Translate**, or type your own question. Tap **Save answer as a note** below the reply to edit and save it in KOReader. The spoiler-free option asks the model to stick to the selected passage.
 
-When reviewing a proposed computer file edit, read the changed lines and approve it. **Undo this edit** opens a second preview using the current file. File previews and undo require the 1.11 bridge.
+When reviewing a proposed computer file edit, read the changed lines and approve it. **Undo this edit** opens a second preview using the current file. File previews and undo require the 1.12 bridge.
 
 ## Screenshots
 

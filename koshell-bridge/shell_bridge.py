@@ -505,8 +505,41 @@ def load_config(path=None) -> dict:
             + ", ".join(agent_tools.SEARCH_PROVIDERS)
             + " (got " + repr(cfg["search"].get("provider")) + ")"
         )
-    for flag in ("allow_writes", "allow_remove", "allow_fetch", "fetch_allow_private"):
-        cfg[flag] = bool(cfg.get(flag))
+    # Flags must be real JSON booleans. bool("false") is True, so a quoted
+    # "false" in the policy would otherwise switch sudo, unrestricted mode
+    # or private fetching ON -- the opposite of what the operator wrote.
+    for flag in ("allow_sudo", "allow_network", "allow_unrestricted",
+                 "allow_writes", "allow_remove", "allow_fetch",
+                 "fetch_allow_private"):
+        if not isinstance(cfg.get(flag), bool):
+            raise SystemExit(
+                "KOShell bridge: " + flag + " must be true or false "
+                + "(got " + repr(cfg.get(flag)) + ")")
+    for key in ("allow", "deny", "allowed_dirs", "shell_args"):
+        if not isinstance(cfg.get(key), list) or not all(
+                isinstance(item, str) for item in cfg[key]):
+            raise SystemExit(
+                "KOShell bridge: " + key + " must be a list of strings "
+                + "(got " + repr(cfg.get(key)) + ")")
+    if not isinstance(cfg.get("env"), dict):
+        raise SystemExit("KOShell bridge: env must contain a JSON object")
+    # A pattern that does not compile must fail here, at startup with its
+    # name attached, not mid-request inside decide().
+    for key in ("allow", "deny"):
+        for pattern in cfg[key]:
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                raise SystemExit(
+                    "KOShell bridge: " + key + " pattern " + repr(pattern)
+                    + " is not a valid regular expression: " + str(exc))
+    for number, floor, ceiling, fallback in (
+            ("max_concurrent_jobs", 1, 64, MAX_CONCURRENT_JOBS),
+            ("job_retention_seconds", 60, 86400, JOB_RETENTION_SECONDS)):
+        try:
+            cfg[number] = max(floor, min(ceiling, int(cfg[number])))
+        except (TypeError, ValueError):
+            cfg[number] = fallback
     for number, floor, ceiling in (("max_read_bytes", 1024, agent_tools.MAX_READ_BYTES),
                                    ("fetch_max_bytes", 1024, 16 * 1024 * 1024),
                                    ("max_download_bytes", 1024,
@@ -815,6 +848,14 @@ class JobManager:
     def create(self, command: str, purpose: str, cwd: str, timeout: int) -> Job:
         job = Job(uuid.uuid4().hex[:16], command, purpose, cwd, timeout, self.cfg)
         with self._lock:
+            active = sum(1 for other in self._jobs.values()
+                         if other.status in ("queued", "running"))
+            if active >= int(self.cfg["max_concurrent_jobs"]):
+                self._remove_output(job)
+                raise ToolError(
+                    "the bridge is already running " + str(active)
+                    + " commands (its max_concurrent_jobs limit); "
+                    + "wait for one to finish and try again")
             self._jobs[job.id] = job
             self._order.append(job.id)
         self.gc()
@@ -1365,9 +1406,8 @@ class BridgeHandler(BaseHTTPRequestHandler):
             "remote": remote,
         }
 
-        # No concurrent-job cap: the same command may be started any number of
-        # times, in parallel. The OS and each command's own timeout are the
-        # only limits.
+        # Commands may run in parallel up to the policy's
+        # max_concurrent_jobs, which JobManager.create enforces.
 
         allowed, reason = decide(command, cfg)
         entry["decision"] = "allowed" if allowed else "denied"
@@ -1384,7 +1424,13 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return self._error(HTTPStatus.BAD_REQUEST, cwd_error)
 
         timeout = clamp_timeout(payload.get("timeout"), cfg)
-        job = self.jobs.create(command, purpose, cwd, timeout)
+        try:
+            job = self.jobs.create(command, purpose, cwd, timeout)
+        except ToolError as exc:
+            entry["decision"] = "denied"
+            entry["reason"] = str(exc)
+            self.audit.record(entry)
+            return self._error(HTTPStatus.TOO_MANY_REQUESTS, str(exc))
         entry["job_id"] = job.id
         entry["timeout"] = timeout
         self.audit.record(entry)
@@ -1858,7 +1904,12 @@ def clamp_timeout(value, cfg: dict) -> int:
     try:
         seconds = int(value)
     except (TypeError, ValueError):
-        return cfg["timeout"]
+        # Never hand back the unusable value itself: a policy timeout of
+        # "abc"/null would otherwise wedge the job in process.wait().
+        try:
+            return max(MIN_TIMEOUT, min(MAX_TIMEOUT, int(cfg["timeout"])))
+        except (TypeError, ValueError, KeyError):
+            return DEFAULT_TIMEOUT
     return max(MIN_TIMEOUT, min(MAX_TIMEOUT, seconds))
 
 

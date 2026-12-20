@@ -344,6 +344,10 @@ Tools.specs = {
 --- itself: local commands/jobs, web lookups and questions for the reader.
 function Tools.for_api(values, bridge_search, opts)
   opts = opts or {}
+  -- A chat-only provider (Perplexity) gets no function tools at all: the
+  -- empty table, not nil, so callers can tell "no tools this provider"
+  -- apart from "no tools this round" (titles, the final answer).
+  if Settings.provider(values).no_tools then return {} end
   local mode = Settings.run_target(values)
   local device_ok = values.allow_device_commands and true or false
   local allowed_names = {

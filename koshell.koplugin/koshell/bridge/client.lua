@@ -138,8 +138,9 @@ local function request(values, opts, on_done, schedule)
     if json_ok and type(value) == "table" then decoded = value end
 
     if status == 401 then
-      on_done(false, nil, "the bridge refused the token: check Bridge settings (the token "
-        .. "the bridge uses is in /etc/default/koshell-bridge)")
+      on_done(false, nil, "the bridge refused the token: check Bridge settings "
+        .. "(on a service install, /etc/default/koshell-bridge names the "
+        .. "token file the bridge reads)")
       return
     end
     if status < 200 or status >= 300 then
@@ -298,14 +299,12 @@ end
 --- ---------------------------------------------------------------------- web
 
 function Client.search(values, args, on_done, schedule)
-  return request(values, { method = "POST", path = "/search", payload = args, timeout = 60,
-                           retry = true },
+  return request(values, { method = "POST", path = "/search", payload = args, timeout = 60 },
     on_done, schedule)
 end
 
 function Client.fetch(values, args, on_done, schedule)
-  return request(values, { method = "POST", path = "/fetch", payload = args, timeout = 60,
-                           retry = true },
+  return request(values, { method = "POST", path = "/fetch", payload = args, timeout = 60 },
     on_done, schedule)
 end
 

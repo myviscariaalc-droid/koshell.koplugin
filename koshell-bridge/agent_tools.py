@@ -35,7 +35,7 @@ import zlib
 from pathlib import Path
 from html.parser import HTMLParser
 
-VERSION = "1.11.0"
+VERSION = "1.12.0"
 
 MAX_READ_BYTES = 512 * 1024
 MAX_LIST_ENTRIES = 500
@@ -52,7 +52,8 @@ MAX_FETCH_CHARS = 200 * 1024
 MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024
 DOWNLOAD_CEILING_BYTES = 200 * 1024 * 1024
 FETCH_TIMEOUT = 25
-USER_AGENT = "KOShellBridge/" + VERSION + " (+https://github.com/koreader)"
+USER_AGENT = ("KOShellBridge/" + VERSION
+              + " (+https://github.com/myviscariaalc-droid/koshell.koplugin)")
 
 SEARCH_PROVIDERS = ("none", "searxng", "tavily", "brave", "serper", "exa",
                     "firecrawl", "duckduckgo")
@@ -269,6 +270,7 @@ def list_directory(cfg: dict, path=None, recursive: bool = False, depth: int = 2
 
     entries = []
     state = {"truncated": False}
+    visited = {os.path.realpath(root)}
 
     def walk(directory, level):
         try:
@@ -286,12 +288,22 @@ def list_directory(cfg: dict, path=None, recursive: bool = False, depth: int = 2
             full = os.path.join(directory, name)
             if os.path.isdir(full) and name in SKIP_DIR_NAMES:
                 continue
+            # Every entry is checked, not just the root: a deny rule or a
+            # symlink leaving allowed_dirs must not be bypassed by listing
+            # the parent and recursing into it.
+            try:
+                resolved = resolve_path(full, cfg)
+            except ToolError:
+                continue
             if len(entries) >= MAX_LIST_ENTRIES:
                 state["truncated"] = True
                 return
             entries.append(entry_for(full, cfg))
             if recursive and level < depth and os.path.isdir(full):
-                walk(full, level + 1)
+                real = os.path.realpath(full)
+                if real not in visited:
+                    visited.add(real)
+                    walk(resolved, level + 1)
 
     walk(root, 1)
     truncated = state["truncated"]
@@ -324,6 +336,9 @@ def read_file(cfg: dict, path, offset: int = 0, limit=None) -> dict:
         raise ToolError("that path is a directory; use list_dir to see inside it")
     if not os.path.exists(target):
         raise ToolError("there is no file at " + target)
+    if not os.path.isfile(target):
+        # A FIFO or device would block the handler thread on open.
+        raise ToolError("that path is not a regular file: " + target)
     try:
         size = os.path.getsize(target)
     except OSError as exc:
@@ -468,6 +483,8 @@ def write_file(cfg: dict, path, content, mode: str = "overwrite", checkpoint=Non
     if os.path.isdir(target):
         raise ToolError("that path is a directory, not a file")
     exists = os.path.exists(target)
+    if exists and not os.path.isfile(target):
+        raise ToolError("that path is not a regular file: " + target)
     if mode == "create" and exists:
         raise ToolError("that file already exists; use edit_file to change it")
     if not exists:
@@ -662,8 +679,18 @@ def search_files(cfg: dict, pattern, path=None, regex: bool = False,
     stopped_early = False
 
     for directory, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(name for name in dirnames
-                             if name not in SKIP_DIR_NAMES and not name.startswith("."))
+        # Prune denied or escaping directories, not just the root: searching
+        # a parent must not read what a deny rule protects below it.
+        kept = []
+        for name in sorted(dirnames):
+            if name in SKIP_DIR_NAMES or name.startswith("."):
+                continue
+            try:
+                resolve_path(os.path.join(directory, name), cfg)
+            except ToolError:
+                continue
+            kept.append(name)
+        dirnames[:] = kept
         for filename in sorted(filenames):
             if stopped_early or len(hits) >= max_results:
                 stopped_early = True
@@ -674,6 +701,10 @@ def search_files(cfg: dict, pattern, path=None, regex: bool = False,
                 continue
             full = os.path.join(directory, filename)
             if os.path.islink(full):
+                continue
+            try:
+                resolve_path(full, cfg)
+            except ToolError:
                 continue
             files_scanned += 1
             if files_scanned > MAX_SEARCH_FILES:
@@ -788,8 +819,43 @@ def _decompress(raw: bytes, encoding: str) -> bytes:
     return raw
 
 
+class _CheckedRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Redirects are revalidated hop by hop.
+
+    Checking only the first URL is no check at all: a public page can
+    redirect straight at the bridge's own network (cloud metadata, LAN
+    services). When block_private is set, every hop must stay public,
+    stay http/https, and never downgrade https to http. Credentials are
+    dropped when a redirect crosses to another host.
+    """
+
+    def __init__(self, block_private: bool):
+        super().__init__()
+        self.block_private = block_private
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parsed = urllib.parse.urlparse(newurl)
+        if parsed.scheme.lower() not in ("http", "https"):
+            raise ToolError("that page redirects to a non-http address, "
+                            "which will not be followed")
+        if req.full_url.lower().startswith("https://") \
+                and parsed.scheme.lower() == "http":
+            raise ToolError("that page redirects from https down to http, "
+                            "which will not be followed")
+        if self.block_private and is_private_address(parsed.hostname or ""):
+            raise ToolError(_PRIVATE_ERROR)
+        new_request = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new_request is not None:
+            old_host = urllib.parse.urlparse(req.full_url).hostname
+            if (parsed.hostname or "").lower() != (old_host or "").lower():
+                for header in ("Authorization", "X-Api-Key", "Api-Key"):
+                    new_request.remove_header(header)
+        return new_request
+
+
 def http_request(url: str, method: str = "GET", headers=None, body=None,
-                 timeout: int = 20, max_bytes: int = MAX_FETCH_BYTES) -> dict:
+                 timeout: int = 20, max_bytes: int = MAX_FETCH_BYTES,
+                 block_private: bool = False) -> dict:
     """One HTTP call. Raises ToolError with a readable reason on failure."""
     if not isinstance(url, str) or "://" not in url:
         raise ToolError("that is not a URL: " + str(url))
@@ -807,9 +873,10 @@ def http_request(url: str, method: str = "GET", headers=None, body=None,
     for name, value in (headers or {}).items():
         request.add_header(name, value)
 
+    opener = urllib.request.build_opener(_CheckedRedirectHandler(block_private))
     started = time.monotonic()
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with opener.open(request, timeout=timeout) as response:
             raw = response.read(max_bytes + 1)
             status = response.status
             final_url = response.url
@@ -1241,7 +1308,8 @@ def fetch_url(cfg: dict, url, max_chars=None, max_bytes=None) -> dict:
         limit_bytes = MAX_FETCH_BYTES
 
     response = http_request(url.strip(), timeout=int(cfg.get("fetch_timeout", FETCH_TIMEOUT)),
-                            max_bytes=max(1024, limit_bytes))
+                            max_bytes=max(1024, limit_bytes),
+                            block_private=not cfg.get("fetch_allow_private", False))
     content_type = (response["content_type"] or "").split(";")[0].strip().lower()
     raw = response["body"]
     payload = {

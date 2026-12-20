@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.12.0
+
+- Refresh every provider's model shortlist and default to December 2026, and
+  remove models that have retired since October.
+- Perplexity works again on its Agent API: web-grounded answers with a
+  Sources list, chat only. Saved legacy Sonar settings are moved over
+  automatically.
+- A chat-only provider is no longer offered shell or file tools it cannot
+  call, including when it is the backup provider.
+- Fix the sign-in error sentence shown for API-key Responses providers, and
+  update the sample configuration and API-key files to list every provider.
+- Security fixes from an audit: "always allow" now matches the exact write
+  or edit approved and never covers deletions; the legacy single API key
+  no longer leaks to the backup provider; bridge page fetching rechecks
+  every redirect against private addresses; bridge list/search honour
+  deny rules and symlinks below the root; a quoted "false" in the bridge
+  policy is refused instead of enabling sudo/unrestricted/private fetch;
+  max_concurrent_jobs is enforced as documented.
+
 ## 1.11.0
 
 - Start a fresh chat with just an AI provider. Choose **Chat & web** to keep shell and file tools off, including when a computer is paired.

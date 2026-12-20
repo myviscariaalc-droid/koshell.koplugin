@@ -10,10 +10,14 @@ return {
   -- ============================================================
   -- THE AI
   -- ============================================================
-  -- Any OpenAI-compatible provider: openai, ollama, deepseek, gemini, groq,
-  -- mistral, xai, openrouter, together, nvidia, sambanova, deepinfra, ovh,
-  -- kilo, cloudflare, ollama-cloud, huggingface, gonka, aihubmix, orcarouter,
-  -- zai-free, llm7, opencode, freeinference, custom.
+  -- Any provider from AI settings: clinepass, codex (ChatGPT plan), openai,
+  -- anthropic (Claude via OpenRouter), gemini, deepseek, xai, mistral,
+  -- cohere, groq, cerebras, together, fireworks, deepinfra, sambanova,
+  -- nebius, novita, openrouter, aihubmix, orcarouter, nvidia, perplexity
+  -- (web-grounded chat, no tools), moonshot, qwen, zai, vercel, opencode,
+  -- llm7, freeinference, ovh, kilo, cloudflare, ollama-cloud, huggingface,
+  -- gonka, zai-free, cheapllm, zro, pollinations, ollama, lmstudio, vllm,
+  -- custom.
   provider = "openai",
   -- model = "",                    -- use the provider's default
   -- base_url = "http://model-host.local:11434/v1/chat/completions",
